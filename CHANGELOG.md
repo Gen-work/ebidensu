@@ -29,6 +29,25 @@ submitted, moved or deleted.
 - KNOWLEDGE K-59 + checklist item 13: the operator had done the day by hand before the tool was ready -- every phase must accept hand-made input (a folder + naming rule), ship the assembly end first.
 - docs/ebi-dance/OPERATOR.md (operator 10/27 review): how an Agent hands work to the operator -- ready-to-paste commands for branch / env / paths, read back and get a yes before acting; CLAUDE.md points to it.
 
+### Fixed (PR #201 review, 12/09)
+- The template book never reached the repo: `*.xlsx` is ignored. Now
+  committed through a `.gitignore` exception for `profiles/*/assets/*.xlsx`
+  (an empty two-sheet book, no client data); layout.json says how it was
+  made.
+- **kadou.collect v0.2.0**: a received file Jenkins answers 404 for no
+  longer ends the item before C (`missingOk`); the B result is already
+  stored, the verdict goes to unknown ("could not be fetched") and the gate
+  still shows. `gaText` waits for a row of today with the project filter as
+  the right-page check.
+- **kadou.evidence v0.2.0**: `evidence` was checkpointed before the
+  confirmation gate and before the book was saved. Now each transfer is
+  saved (`excel.tidy`), then confirmed at a gate, and only then written to
+  evidence.json and the worklist; a failed save (retried, then asked) or a
+  skip leaves the row pending for the next run. The group end only closes.
+- Tests/Test-KadouFlows.ps1: the template is there with its two sheets and
+  is copied once by the flow's own bookList / bookNew; the 404 path; the
+  save -> gate -> checkpoint order and the pending row picked up again.
+
 ### Not done (said in the runbook)
 - バッチ処理状況一覧's search form is filled by the operator; its window
   title is a guess (override in ebi.local.json).

@@ -1,6 +1,7 @@
 {
   "_doc": "The job book (one per job): only the two OPEN-side sheets of the reference J4 book. assets/kadou-template.xlsx carries them empty (MS Gothic 10, column widths of the reference); the flow copies it to evidence/<bookPrefix><JOB><bookSuffix> once and fills it. The send-side sheets (送信データ / GFIX送信結果) are the HOST teams.",
   "template": "profiles/jod-kadou/assets/kadou-template.xlsx",
+  "_template_doc": "an EMPTY two-sheet book, committed (the .gitignore *.xlsx rule has an exception for profiles/*/assets/*.xlsx): sheets GFIX受信結果 / GFIXデータ, A1 = the sheet-name formula, MS Gothic 10, row height 12, column A 11.5, other columns 2.625, gridlines off -- the reference book's settings. Made with openpyxl (Workbook, two sheets, those settings); no client data. Tests/Test-KadouFlows.ps1 checks it is there, has the two sheets, and that kadou.evidence copies it once.",
   "evidenceDir": "evidence",
   "bookPrefix": "J4検証資料(REQ-000xxxxx_GIFT廃止対応)_",
   "bookSuffix": "_稼働確認.xlsx",

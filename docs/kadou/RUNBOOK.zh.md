@@ -129,7 +129,7 @@ ebi.ps1 run workflows\kadou.evidence.json -WorkDir $W
 GFIXデータ：B3 / B63 / B123 = 相関ID，下面是受信文件的内容（**文字**，从 Jenkins 取的那个文件）。
 今天没有 GIFT 数据，所以不做对比。
 
-每本最后一个 GATE：在 Excel 里看一遍（清单在面板上），回车 = 保存并关闭。
+每条传送写完就**先保存**，再出一个 GATE：面板写着这条在哪几行（相関ID、截图、▼GFIXログ、Jenkins、GFIXデータ），在 Excel 里看一眼，回车 = ok。**只有保存成功、你回答之后**才记 `evidence`：保存失败（重试也不行）或按 `s` / `q`，这一条保持未完，下次 `kadou.evidence` 会重做它。每本三条都过后关掉（已经存过）。
 
 **手工要做的：** GFIX受信結果 **B3 的图**（附件 9 行表中这个 job 的 3 行）自己贴。
 
@@ -141,6 +141,7 @@ GFIXデータ：B3 / B63 / B123 = 相関ID，下面是受信文件的内容（**
 - **Jenkins 受信フォルダ的页面文字**：工具只要求页面上出现文件名；目录很长时 Ctrl+F 会滚到那一行。
 - **截图大小**：窗口按 1100 × 680 截（`profile window.json`），这样一张图放得进参考资料给它的 43 行。显示不全就在
   `ebi.local.json` 里改 `"window": { "width": ..., "height": ... }`（高度别超过约 680，否则会盖住下面的 ▼GFIXログ）。
+- **Jenkins 上取不到受信文件（404）**：不会中断。B 的结果已经记下，这一条照常到 GATE，红字写「received file could not be fetched」，C = 未確認，GFIXデータ 那一格是空的。
 - **GFIXデータ 用文字，不是截图**：主线默认写的是「Jenkins『参照』的画面」。文字内容相同、不受窗口大小影响；
   如果要截图，告诉雨会。文件行数超过 58 行会碰到下一条的位置，关卡会提示。
 - **GoAnywhere 一个 project 今天的行**：3 job × 6 轮 = 18 行，表示 100 件够。job log 保留天数没有实测记录
