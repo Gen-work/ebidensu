@@ -43,6 +43,8 @@ mark_templates/*.png
 # and Tests/Test-GfixRecvSteps.ps1 read them). Without this the *.log rule
 # above kept them out of git and the suites failed on every fresh checkout.
 !/Tests/fixtures/**/*.log
+# empty book templates a workflow copies (no client data; kadou.evidence: K-59)
+!/profiles/*/assets/*.xlsx
 
 # Python bytecode (tools/version tests)
 __pycache__/

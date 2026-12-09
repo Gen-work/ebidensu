@@ -1,3 +1,59 @@
+## 2026-12-09 - JJODWDBx 稼働確認: OPEN-side evidence of nine scheduled transfers, read-only (vNEXT minor)
+
+10/26 (加瀬さん 10/21): the verification environment runs JJODWDBF / H / M
+by itself every two hours, three TEXT files each, HOST JOD -> GFIX -> OPEN
+IDS / IGP2. awe's part is the OPEN side only: B = the GoAnywhere job log,
+C = the Jenkins receive folder and バッチ処理状況一覧. Nothing is placed,
+submitted, moved or deleted.
+
+### Added
+- **profile `jod-kadou`**: the nine transfers (verification 相関ID ending
+  in S, I/F, Receive project, receive directory, shell + SS, batch id, the
+  attachment's counts as a reference) as `worklist.targets`, with the rows
+  each takes in its job book (the reference DBH layout); GoAnywhere page
+  (gfix-recv's), Jenkins receive folder, バッチ処理状況一覧; an empty
+  two-sheet template book (`assets/kadou-template.xlsx`, MS Gothic 10).
+- **`verify.job_logs`**: job logs -> the runs of one transfer (by the
+  log's FileName, `<correl>.YYMMDD.HHMMSScc`), each judged on upload to
+  `<recvDir>/<file>`, the Command line's shell / file / SS, return code 0,
+  deleted, End Date and Time; ok / ng / unknown for the transfer, the
+  earliest ok run (or the earliest the Jenkins listing shows) chosen for the
+  evidence. Tests/Test-KadouJobLogs.ps1 on the reference logs (07/29 DBM,
+  08/03 DBF; host / user masked).
+- **workflows `kadou.collect`** (per I/F: every job log of today; per
+  transfer: B, Jenkins listing + Ctrl+F screenshot + the received file,
+  the operator's バッチ処理状況一覧 search + screenshot + page check, one
+  gate; summary columns B / C_JK / C_BS for `ebi status -Profile jod-kadou`)
+  and **`kadou.evidence`** (one book per job: GFIX受信結果 + GFIXデータ).
+- docs/kadou/RUNBOOK.zh.md (the operator's steps); profile README.
+- KNOWLEDGE K-59 + checklist item 13: the operator had done the day by hand before the tool was ready -- every phase must accept hand-made input (a folder + naming rule), ship the assembly end first.
+- docs/ebi-dance/OPERATOR.md (operator 10/27 review): how an Agent hands work to the operator -- ready-to-paste commands for branch / env / paths, read back and get a yes before acting; CLAUDE.md points to it.
+
+### Fixed (PR #201 review, 12/09)
+- The template book never reached the repo: `*.xlsx` is ignored. Now
+  committed through a `.gitignore` exception for `profiles/*/assets/*.xlsx`
+  (an empty two-sheet book, no client data); layout.json says how it was
+  made.
+- **kadou.collect v0.2.0**: a received file Jenkins answers 404 for no
+  longer ends the item before C (`missingOk`); the B result is already
+  stored, the verdict goes to unknown ("could not be fetched") and the gate
+  still shows. `gaText` waits for a row of today with the project filter as
+  the right-page check.
+- **kadou.evidence v0.2.0**: `evidence` was checkpointed before the
+  confirmation gate and before the book was saved. Now each transfer is
+  saved (`excel.tidy`), then confirmed at a gate, and only then written to
+  evidence.json and the worklist; a failed save (retried, then asked) or a
+  skip leaves the row pending for the next run. The group end only closes.
+- Tests/Test-KadouFlows.ps1: the template is there with its two sheets and
+  is copied once by the flow's own bookList / bookNew; the 404 path; the
+  save -> gate -> checkpoint order and the pending row picked up again.
+
+### Not done (said in the runbook)
+- バッチ処理状況一覧's search form is filled by the operator; its window
+  title is a guess (override in ebi.local.json).
+- GFIXデータ holds the received file as text, not a screenshot of
+  Jenkins' 参照 view; B3 (the attachment's rows) is pasted by hand.
+- First office run pending: nothing here has driven the real pages yet.
 ## 2026-10-29 - version numbers are assigned on merge, not by the branch (v2.42.3)
 
 Branches picked their own number from the main they were cut from, so two

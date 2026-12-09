@@ -31,3 +31,9 @@ here; put capabilities in `modules/` and local values in ignored local config.
   `capture/wide`, for pasting by hand. Excel is not touched; the window
   keeps the size and place the viewer remembers (`-Var width=1906` sets
   the width only; `-Var close=false` leaves the viewer open after).
+- `kadou.collect.json` / `kadou.evidence.json` -- the 10/26 JJODWDBx operation
+  check on profile `jod-kadou` (HOST JOD -> GFIX -> OPEN IDS / IGP2, nine
+  transfers run by the verification environment every two hours): collect
+  reads every round's GoAnywhere job logs (B) and the Jenkins receive folder
+  + バッチ処理状況一覧 (C), evidence fills one book per job (GFIX受信結果 /
+  GFIXデータ). Read-only. Operator guide: `docs/kadou/RUNBOOK.zh.md`.

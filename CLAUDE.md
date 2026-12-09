@@ -14,7 +14,7 @@ a CSV mapping file.
 ## Repository
 
 Remote: `gen-work/ebidensu`
-Branch convention: `claude/<slug>`
+Branch convention: `claude/<slug>`. Before the operator runs anything: `docs/ebi-dance/OPERATOR.md`.
 Local clone: configure per environment (do not commit personal paths).
 
 Versioning: `MAJOR.MINOR.PATCH`. A branch writes its `CHANGELOG.md` heading as `(vNEXT patch|minor|major)` and never a number (not in commits or PR titles either); `stamp-version.yml` assigns it on merge to main. Bump rules: `docs/Versioning.md`.
@@ -197,7 +197,7 @@ kernel/                 runner internals. Json.ps1 (P1-35: the ONE JSON
                         Stitch.ps1 (long snaps: line ends + page stitch; Test-Stitch).
 workflows/              JSON workflows (the artifact a human or Agent writes).
                         spike.capture_window.json is the P0-08 end-to-end
-                        spike (prepare -> ensure -> capture one window).
+                        spike (prepare -> ensure -> capture one window). kadou.*.json: docs/kadou/RUNBOOK.zh.md.
                         gfixRecv.*.json: GFIX receive day (docs/gfix-recv/RUNBOOK.zh.md);
                         gfixRecv.review runs between evidence and deliver
                         (deliver takes only review = ok rows).
