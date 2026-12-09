@@ -43,3 +43,6 @@ mark_templates/*.png
 # and Tests/Test-GfixRecvSteps.ps1 read them). Without this the *.log rule
 # above kept them out of git and the suites failed on every fresh checkout.
 !/Tests/fixtures/**/*.log
+
+# Python bytecode (tools/version tests)
+__pycache__/
