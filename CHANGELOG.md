@@ -1,4 +1,4 @@
-## 2026-12-09 - JJODWDBx 稼働確認: OPEN-side evidence of nine scheduled transfers, read-only (v2.43.0)
+## 2026-12-09 - JJODWDBx 稼働確認: OPEN-side evidence of nine scheduled transfers, read-only (vNEXT minor)
 
 10/26 (加瀬さん 10/21): the verification environment runs JJODWDBF / H / M
 by itself every two hours, three TEXT files each, HOST JOD -> GFIX -> OPEN
@@ -54,6 +54,29 @@ submitted, moved or deleted.
 - GFIXデータ holds the received file as text, not a screenshot of
   Jenkins' 参照 view; B3 (the attachment's rows) is pasted by hand.
 - First office run pending: nothing here has driven the real pages yet.
+## 2026-10-29 - version numbers are assigned on merge, not by the branch (v2.42.3)
+
+Branches picked their own number from the main they were cut from, so two
+parallel branches took the same one: `v2.41.1` and `v2.41.2` each head two
+entries below. Reminding every branch to read this file first did not stop
+it (10/13, 10/27, 10/28 twice).
+
+- A branch now writes its heading as `(vNEXT patch|minor|major)`; commit
+  messages and PR titles carry no number.
+- `.github/workflows/stamp-version.yml` (new) runs on each push to main:
+  `tools/version/stamp_changelog.py` (new, Python, unit-tested by
+  `tools/version/test_stamp_changelog.py`) turns each vNEXT heading into
+  the next number after the highest real one, then the run commits it to
+  main and tags it, atomically. Runs queue in one `concurrency` group; a
+  run whose push loses a race leaves the headings to the queued run.
+- `mirror-to-gitlab.yml` also runs when a stamp run completes, because a
+  push made with `GITHUB_TOKEN` starts no other workflow.
+- The two existing duplicates stay (old releases are not renumbered); the
+  stamper warns on any new one, e.g. a branch cut before this change that
+  still writes a number by hand.
+- `docs/Versioning.md`: the old VERSION-file / release-script suggestion
+  (never built) is replaced by "Who assigns the number".
+
 ## 2026-10-30 - KNOWLEDGE K-58: confirm against a reviewed sample, ask the deadline (v2.42.2)
 
 Docs only. `docs/ebi-dance/KNOWLEDGE.md` K-58 gains the operator's 10/29-30

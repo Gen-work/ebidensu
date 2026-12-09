@@ -45,3 +45,6 @@ mark_templates/*.png
 !/Tests/fixtures/**/*.log
 # empty book templates a workflow copies (no client data; kadou.evidence: K-59)
 !/profiles/*/assets/*.xlsx
+
+# Python bytecode (tools/version tests)
+__pycache__/
