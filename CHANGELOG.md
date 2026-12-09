@@ -1,4 +1,4 @@
-## 2026-10-29 - version numbers are assigned on merge, not by the branch (vNEXT patch)
+## 2026-10-29 - version numbers are assigned on merge, not by the branch (v2.42.3)
 
 Branches picked their own number from the main they were cut from, so two
 parallel branches took the same one: `v2.41.1` and `v2.41.2` each head two
