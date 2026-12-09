@@ -4,6 +4,8 @@ Run: python3 -m unittest discover -s tools/version -p "test_*.py"
 (the stamp-version workflow runs this before it stamps anything).
 """
 
+import contextlib
+import io
 import os
 import sys
 import tempfile
@@ -98,12 +100,31 @@ class StampTest(unittest.TestCase):
             with open(outp, encoding='utf-8') as f:
                 self.assertEqual('versions=v1.1.0\n', f.read())
 
+    def test_new_duplicate_warns_and_still_stamps(self):
+        # A duplicate on main must not block the stamp: warn, keep numbering.
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, 'CHANGELOG.md')
+            outp = os.path.join(d, 'out')
+            with open(path, 'w', encoding='utf-8', newline='') as f:
+                f.write(doc('## c (vNEXT)', '## b (v2.42.4)', '## a (v2.42.4)'))
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = sc.main([path, '--github-output', outp])
+            self.assertEqual(0, rc)
+            self.assertIn('::warning file=', buf.getvalue())
+            self.assertIn('v2.42.4 is on more than one heading', buf.getvalue())
+            with open(path, encoding='utf-8') as f:
+                self.assertIn('## c (v2.42.5)', f.read())
+            with open(outp, encoding='utf-8') as f:
+                self.assertEqual('versions=v2.42.5\n', f.read())
+
     def test_real_changelog_parses(self):
+        # Parsing only: duplicates on the live file are a warning, not a failure,
+        # so this test must never block the stamp step.
         root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
         with open(os.path.join(root, 'CHANGELOG.md'), encoding='utf-8') as f:
             text = f.read()
-        out, assigned, dups = sc.stamp(text)
-        self.assertEqual([], dups)
+        out, assigned, _ = sc.stamp(text)
         if not assigned:
             self.assertEqual(text, out)
 

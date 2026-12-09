@@ -21,6 +21,41 @@ it (10/13, 10/27, 10/28 twice).
 - `docs/Versioning.md`: the old VERSION-file / release-script suggestion
   (never built) is replaced by "Who assigns the number".
 
+## 2026-10-30 - KNOWLEDGE K-58: confirm against a reviewed sample, ask the deadline (v2.42.2)
+
+Docs only. `docs/ebi-dance/KNOWLEDGE.md` K-58 gains the operator's 10/29-30
+note. Code from a description is reliable only for generic needs; how the
+site does a thing is in the site's own files. Confirm in three steps: pick
+a sample that passed review (site files carry copied mistakes too: K-36,
+K-50, K-53); read it back WITH a mock picture (text is weak, a picture is
+strong); write the least code that makes that mock first. Ask when the
+work is due: near a deadline, do it by hand and let code only gather the
+material (captures, files, logs) part by part while a person lays out the
+Excel and checks the format by eye; full automation is for the needs that
+have waited a long time -- much data, where hands are slow and miss more --
+or that have plenty of time and will stay in use for a long time.
+Checklist item 12 says the same.
+
+## 2026-10-29 - KNOWLEDGE: what the long snap taught (v2.42.1)
+
+Docs only. Three entries in `docs/ebi-dance/KNOWLEDGE.md` from the v2.42.0
+work, plus checklist item 12 in its section 0:
+
+- K-56: a 11181 px merged PNG put in with `Shapes.AddPicture` was stored
+  at 2679 px (24 %); the 1906 px page captures and the operator's
+  hand-pasted merged PNGs kept every pixel. Cause still open; tiles stay
+  the default and `verify.picture_pixels` checks the saved file.
+- K-57: the J4 long-snap layout (every capture keeps its window frame,
+  the later ones cropped by the line-number strip and laid over), the
+  measured sakura geometry (a page scroll is exactly 265 columns, no
+  seam overlap), and the rule that the line end is decided from the data
+  file (`needCols`), not from the picture; the window is left as sakura
+  remembers it.
+- K-58 (section 9): when the operator cannot describe the look they want,
+  ask for an existing picture before coding instead of another round of
+  run-this steps; facts about the environment are still measured by
+  running.
+
 ## 2026-10-28 - long snap: a data file captured page by page to the line end, merged outside and inside Excel (v2.42.0)
 
 The J4 books hold the GFIX data file as a row of text-editor captures put
