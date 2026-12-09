@@ -355,6 +355,11 @@
           "desc": "press Esc afterwards (the highlight goes away too)",
           "type": "bool"
         },
+        "readPage": {
+          "default": true,
+          "desc": "read the page text first (Ctrl+A / Ctrl+C) for hit; false = no page selection is made, hit stays false",
+          "type": "bool"
+        },
         "term": {
           "desc": "the exact string to search for",
           "required": true,
@@ -378,7 +383,7 @@
       "notes": "A miss is not a failure: hit=false is an answer the workflow decides about (verify.assert / human.gate). Leave closeAfter false when a screenshot of the highlighted row follows.",
       "outputs": {
         "hit": {
-          "desc": "the page text contains the term",
+          "desc": "the page text contains the term (false when readPage is false)",
           "type": "bool"
         },
         "rect": {
@@ -610,6 +615,11 @@
       "id": "browser.send_keys",
       "idempotent": false,
       "inputs": {
+        "copyAfter": {
+          "default": false,
+          "desc": "then Ctrl+C and read the clipboard (emptied first) into copied -- e.g. what Esc left selected after a Ctrl+F",
+          "type": "bool"
+        },
         "sequence": {
           "desc": "SendKeys syntax, e.g. ^{f} or {ESC}",
           "required": true,
@@ -632,6 +642,10 @@
       ],
       "notes": "Not idempotent: keys sent twice are two actions. Prefer tab_to / fill / submit / find, which say what they mean; use this for the rest.",
       "outputs": {
+        "copied": {
+          "desc": "copyAfter: the clipboard text after Ctrl+C (empty when nothing was selected)",
+          "type": "string"
+        },
         "sent": {
           "desc": "the sequence that was sent",
           "type": "string"
@@ -1585,8 +1599,12 @@
       "needs": [
         "excel"
       ],
-      "notes": "A set with no label row on fromSheet is left as it is and named in missing (warning label_missing). Cells are written as plain text, like excel.write_cell.",
+      "notes": "A set with no label row on fromSheet is left as it is and named in missing (warning label_missing). Cells are written as plain text, like excel.write_cell. Stale labels (a source label text in a target column, below the first picture, on no set's label row) are cleared.",
       "outputs": {
+        "cleared": {
+          "desc": "\"B66=JJPCRS12\" per stale label cleared (an earlier run wrote it where no set starts now)",
+          "type": "list"
+        },
         "missing": {
           "desc": "set numbers with no label row on fromSheet (label them by hand)",
           "type": "list"
@@ -1936,6 +1954,211 @@
       "provides": [],
       "releases": [],
       "summary": "Put a PNG on a sheet at a cell, replacing the picture there (or the first picture) when asked",
+      "tier": "core"
+    },
+    "excel.place_tiles": {
+      "effects": "write",
+      "example": {
+        "use": "excel.place_tiles",
+        "with": {
+          "cell": "B20",
+          "layout": "{{steps.wide.out.layout}}",
+          "sheet": "data",
+          "tiles": "{{steps.wide.out.tiles}}",
+          "workbook": "wb"
+        }
+      },
+      "failures": [
+        {
+          "id": "sheet_not_found",
+          "transient": false
+        },
+        {
+          "id": "file_not_found",
+          "transient": true
+        },
+        {
+          "id": "input_invalid",
+          "transient": false
+        },
+        {
+          "id": "insert_failed",
+          "transient": true
+        }
+      ],
+      "file": "modules/excel/excel.place_tiles.ps1",
+      "group": "excel",
+      "id": "excel.place_tiles",
+      "idempotent": true,
+      "inputs": {
+        "cell": {
+          "default": "B4",
+          "desc": "top-left cell of the first capture",
+          "type": "string"
+        },
+        "cropStrip": {
+          "default": true,
+          "desc": "crop the line-number strip (textLeft px) off every capture after the first",
+          "type": "bool"
+        },
+        "gapRows": {
+          "default": 0,
+          "desc": "added to nextRow",
+          "type": "int"
+        },
+        "group": {
+          "default": true,
+          "desc": "group the pictures into one shape (Ctrl+G)",
+          "type": "bool"
+        },
+        "layout": {
+          "default": {},
+          "desc": "screen.stitch_scroll layout: starts, charPx, textLeft, tileW; empty = the pictures one after another, uncropped (the merged PNG: one picture)",
+          "type": "map"
+        },
+        "name": {
+          "default": "verifyWide",
+          "desc": "name of the group (pictures: <name>_1 ..; a single picture is called name itself); an earlier run's shapes of that name are replaced",
+          "type": "string"
+        },
+        "row": {
+          "default": 0,
+          "desc": "> 0: that row of cell's column instead (excel.place_picture nextRow: under the merged picture)",
+          "type": "int"
+        },
+        "sheet": {
+          "required": true,
+          "type": "string"
+        },
+        "tiles": {
+          "desc": "the captures, left to right (screen.stitch_scroll tiles)",
+          "required": true,
+          "type": "list"
+        },
+        "workbook": {
+          "required": true,
+          "sessionKind": "workbook",
+          "type": "session"
+        }
+      },
+      "needs": [
+        "excel"
+      ],
+      "notes": "Idempotent by name: a rerun deletes the group / pictures an earlier run named <name> / <name>_<n> first; pictures put there by hand are never touched. Every picture goes in at its native size (AddPicture -1 / -1), never scaled.",
+      "outputs": {
+        "name": {
+          "desc": "the group (or the single picture; group = false: the first picture)",
+          "type": "string"
+        },
+        "nextRow": {
+          "desc": "first row below the pictures, plus gapRows",
+          "type": "int"
+        },
+        "removed": {
+          "desc": "shapes of an earlier run replaced",
+          "type": "int"
+        },
+        "scale": {
+          "desc": "points a capture pixel (0.75 = native at 96 dpi)",
+          "type": "any"
+        },
+        "shapes": {
+          "desc": "picture names, left to right",
+          "type": "list"
+        },
+        "widthPt": {
+          "desc": "width of the whole, points",
+          "type": "any"
+        }
+      },
+      "provides": [],
+      "releases": [],
+      "summary": "Put page captures of a long line side by side on a sheet, lined up by column, cropped and grouped",
+      "tier": "core"
+    },
+    "excel.prepare_sheet": {
+      "effects": "write",
+      "example": {
+        "use": "excel.prepare_sheet",
+        "with": {
+          "keepCells": [
+            "A1",
+            "B3"
+          ],
+          "sheet": "hostVsOpen",
+          "template": "compare",
+          "workbook": "wb"
+        }
+      },
+      "failures": [
+        {
+          "id": "sheet_not_found",
+          "transient": false
+        },
+        {
+          "id": "write_failed",
+          "transient": true
+        }
+      ],
+      "file": "modules/excel/excel.prepare_sheet.ps1",
+      "group": "excel",
+      "id": "excel.prepare_sheet",
+      "idempotent": true,
+      "inputs": {
+        "after": {
+          "default": "",
+          "desc": "a new sheet goes right after this one; empty = right after template",
+          "type": "string"
+        },
+        "clearExisting": {
+          "default": true,
+          "desc": "false = only create a missing sheet, leave an existing one as it is",
+          "type": "bool"
+        },
+        "keepCells": {
+          "default": [
+            "A1"
+          ],
+          "desc": "cells whose value survives the clear (the A1 sheet-name formula)",
+          "type": "list"
+        },
+        "sheet": {
+          "desc": "the sheet to prepare",
+          "required": true,
+          "type": "string"
+        },
+        "template": {
+          "default": "",
+          "desc": "when sheet is missing: copy this sheet (its look) and name the copy sheet; empty = a missing sheet is a failure",
+          "type": "string"
+        },
+        "workbook": {
+          "required": true,
+          "sessionKind": "workbook",
+          "type": "session"
+        }
+      },
+      "needs": [
+        "excel"
+      ],
+      "notes": "The clear keeps the cells' formats (fonts, borders) but removes fill colours (the yellow highlight rows). Column widths and row heights are not touched.",
+      "outputs": {
+        "created": {
+          "desc": "the sheet was made by this call",
+          "type": "bool"
+        },
+        "shapesRemoved": {
+          "desc": "shapes deleted by the clear (a group counts once)",
+          "type": "int"
+        },
+        "sheet": {
+          "desc": "the sheet name",
+          "type": "string"
+        }
+      },
+      "provides": [],
+      "releases": [],
+      "summary": "Create a sheet from another one's look when missing, and clear its shapes / values / fills except keepCells",
       "tier": "core"
     },
     "excel.quit_app": {
@@ -3146,6 +3369,107 @@
       "summary": "Find the file(s) for a key or glob; full-width and stamped names tolerated",
       "tier": "core"
     },
+    "file.line_ends": {
+      "effects": "read",
+      "example": {
+        "use": "file.line_ends",
+        "with": {
+          "expect": "LF",
+          "path": "{{vars.dataFile}}"
+        }
+      },
+      "failures": [
+        {
+          "id": "file_not_found",
+          "transient": true
+        }
+      ],
+      "file": "modules/file/file.line_ends.ps1",
+      "group": "file",
+      "id": "file.line_ends",
+      "idempotent": true,
+      "inputs": {
+        "encoding": {
+          "default": "sjis",
+          "desc": "sjis: a 2-byte character is 2 columns (also right for plain ASCII); utf8: wide characters 2. A UTF-8 BOM switches to utf8",
+          "enum": [
+            "sjis",
+            "utf8"
+          ],
+          "type": "string"
+        },
+        "expect": {
+          "default": "",
+          "desc": "the line end the file must have; another one is the alert",
+          "enum": [
+            "",
+            "CRLF",
+            "LF",
+            "CR"
+          ],
+          "type": "string"
+        },
+        "path": {
+          "desc": "relative: under the work dir",
+          "required": true,
+          "type": "path"
+        },
+        "tabWidth": {
+          "default": 4,
+          "desc": "the editor's tab width",
+          "type": "int"
+        }
+      },
+      "needs": [],
+      "outputs": {
+        "alert": {
+          "desc": "mixed line ends, or not the expected one; else empty",
+          "type": "string"
+        },
+        "bytes": {
+          "type": "int"
+        },
+        "cr": {
+          "type": "int"
+        },
+        "crlf": {
+          "type": "int"
+        },
+        "eol": {
+          "desc": "CRLF | LF | CR | mixed | none",
+          "type": "string"
+        },
+        "lastEol": {
+          "desc": "the last line ends with a line end",
+          "type": "bool"
+        },
+        "lf": {
+          "type": "int"
+        },
+        "lines": {
+          "type": "int"
+        },
+        "longestChars": {
+          "type": "int"
+        },
+        "longestCols": {
+          "desc": "its width without the line end, columns",
+          "type": "int"
+        },
+        "longestLine": {
+          "desc": "1-based",
+          "type": "int"
+        },
+        "needCols": {
+          "desc": "columns a capture must reach to show that line's end mark",
+          "type": "int"
+        }
+      },
+      "provides": [],
+      "releases": [],
+      "summary": "Line ends (CRLF / LF / CR) of a text file and the width of its widest line in editor columns",
+      "tier": "core"
+    },
     "file.list": {
       "effects": "read",
       "example": {
@@ -4293,6 +4617,11 @@
           "desc": "a start time already known (the worklist row): Enter takes it, n takes now",
           "type": "string"
         },
+        "defaultCounts": {
+          "default": "",
+          "desc": "counts already known (the worklist row): used for the countsGroup field when the answer brought none",
+          "type": "string"
+        },
         "expect": {
           "default": "",
           "desc": "value the expectGroup must have (full-width folded, case-insensitive); empty = any",
@@ -4323,6 +4652,10 @@
       "outputs": {
         "clock": {
           "desc": "HH:mm:ss: when Enter was pressed, or the time typed",
+          "type": "string"
+        },
+        "countsSource": {
+          "desc": "given (from the message / typed now: write it back to the row) | worklist (defaultCounts) | \"\" (none)",
           "type": "string"
         },
         "date": {
@@ -5052,9 +5385,12 @@
       "inputs": {
         "ink": {
           "default": "dark",
+          "desc": "dark text | blue link text | orange Ctrl+F active match | yellow the other Ctrl+F matches",
           "enum": [
             "dark",
-            "blue"
+            "blue",
+            "orange",
+            "yellow"
           ],
           "type": "string"
         },
@@ -5491,6 +5827,10 @@
         {
           "id": "not_found",
           "transient": false
+        },
+        {
+          "id": "wrong_hit",
+          "transient": false
         }
       ],
       "file": "modules/screen/screen.list_rects.ps1",
@@ -5498,6 +5838,21 @@
       "id": "screen.list_rects",
       "idempotent": true,
       "inputs": {
+        "allowAbove": {
+          "default": false,
+          "desc": "bands from the bottom: targets above the picture -> ok with above = true instead of not_found",
+          "type": "bool"
+        },
+        "anchorBands": {
+          "default": [],
+          "desc": "screen.find_ink_rows bands of the hit highlight (ink orange); exactly one is the anchor row",
+          "type": "list"
+        },
+        "anchorName": {
+          "default": "",
+          "desc": "the entry the picture is anchored on (the Ctrl+F hit); with anchorBands",
+          "type": "string"
+        },
         "bands": {
           "default": [],
           "desc": "screen.find_ink_rows bands of the entry column",
@@ -5508,6 +5863,11 @@
           "desc": "box height for one row, px",
           "type": "int"
         },
+        "hitText": {
+          "default": "",
+          "desc": "anchor mode: the text the hit selected (copied after Esc); not anchorName -> wrong_hit, empty -> warning hit_unverified",
+          "type": "string"
+        },
         "lastRowCenterY": {
           "default": 0,
           "desc": "fallback when bands is empty: centre of the last row, px",
@@ -5516,6 +5876,11 @@
         "names": {
           "desc": "every entry of the list in page order (parsed page text)",
           "required": true,
+          "type": "list"
+        },
+        "otherHits": {
+          "default": [],
+          "desc": "anchor mode: bands of the other matches (ink yellow); any -> wrong_hit (the find bar is not searching for anchorName alone)",
           "type": "list"
         },
         "rowPitch": {
@@ -5539,8 +5904,16 @@
         }
       },
       "needs": [],
-      "notes": "not_found when no target can be placed at all. Bands are matched from the bottom only as far as there are bands; an entry scrolled off the top is reported missing, not boxed at a guessed place.",
+      "notes": "not_found when no target can be placed at all (with allowAbove: unless the reason is targets above the picture). Bands are matched from the bottom, or from the anchor band when anchorName is set, only as far as there are bands; an entry outside the picture is reported missing, not boxed at a guessed place. Anchor mode: the anchor row keeps its place even when its own link text lost the blue under the highlight.",
       "outputs": {
+        "above": {
+          "desc": "bands from the bottom: some target is above the top of the picture",
+          "type": "bool"
+        },
+        "anchor": {
+          "desc": "the topmost target in page order (what to Ctrl+F when above)",
+          "type": "string"
+        },
         "missing": {
           "desc": "targets not among names, or above the top of the picture",
           "type": "list"
@@ -5550,7 +5923,7 @@
           "type": "list"
         },
         "source": {
-          "desc": "bands | pitch",
+          "desc": "bands | anchor | pitch",
           "type": "string"
         }
       },
@@ -5842,6 +6215,259 @@
       "provides": [],
       "releases": [],
       "summary": "Move or copy an image to <dir>/<keySafe>[__<tag>].<ext>",
+      "tier": "core"
+    },
+    "screen.stitch_scroll": {
+      "effects": "ui",
+      "example": {
+        "use": "screen.stitch_scroll",
+        "with": {
+          "args": [
+            "-R"
+          ],
+          "exe": "{{vars.viewer}}",
+          "file": "{{vars.dataFile}}",
+          "needCols": "{{steps.eol.out.needCols}}",
+          "saveDir": "capture/wide"
+        }
+      },
+      "failures": [
+        {
+          "id": "file_not_found",
+          "transient": false
+        },
+        {
+          "id": "no_window",
+          "transient": true
+        },
+        {
+          "id": "foreground_lost",
+          "transient": true
+        },
+        {
+          "id": "save_failed",
+          "transient": true
+        },
+        {
+          "id": "geometry",
+          "transient": false
+        },
+        {
+          "id": "not_at_line_end",
+          "transient": false
+        }
+      ],
+      "file": "modules/screen/screen.stitch_scroll.ps1",
+      "group": "screen",
+      "id": "screen.stitch_scroll",
+      "idempotent": true,
+      "inputs": {
+        "advance": {
+          "default": [
+            "message",
+            "click"
+          ],
+          "desc": "how to scroll a page right, tried in order until the view moves: message | click | keys",
+          "type": "list"
+        },
+        "args": {
+          "default": [],
+          "desc": "arguments before the file (e.g. a read-only switch)",
+          "type": "list"
+        },
+        "bandBottom": {
+          "default": -18,
+          "desc": "row after the stitched band; <= 0 from the bottom (the horizontal scroll bar is left out)",
+          "type": "int"
+        },
+        "bandTop": {
+          "default": 76,
+          "desc": "first row stitched (the ruler); the rows above come from the first capture only",
+          "type": "int"
+        },
+        "charPx": {
+          "default": 7,
+          "desc": "px a half-width column",
+          "type": "int"
+        },
+        "chromePx": {
+          "default": 110,
+          "desc": "px of the window that is not text rows: title, menu, toolbar, ruler (92) + the horizontal scroll bar and border (18); 166 = 3 lines + [EOF]",
+          "type": "int"
+        },
+        "clickBottom": {
+          "default": 8,
+          "desc": "... and from its bottom edge",
+          "type": "int"
+        },
+        "clickRight": {
+          "default": 40,
+          "desc": "advance = click when the scroll bar cannot be found: px from the capture's right edge",
+          "type": "int"
+        },
+        "close": {
+          "default": true,
+          "desc": "close the viewer after (only a window this step opened)",
+          "type": "bool"
+        },
+        "exe": {
+          "desc": "the text viewer",
+          "required": true,
+          "type": "path"
+        },
+        "file": {
+          "desc": "the text file (also what the window title must show)",
+          "required": true,
+          "type": "path"
+        },
+        "fitLines": {
+          "default": 0,
+          "desc": "height = 0: size the window to show this many lines and the [EOF] row, no more (file.line_ends lines); capped by maxHeight",
+          "type": "int"
+        },
+        "frame": {
+          "default": "aligned",
+          "desc": "the merged PNG: aligned = every capture with its window frame, the later ones cropped by the line-number strip and laid on the one before so the text runs on (the J4 books' own layout, as excel.place_tiles puts it on a sheet); each = every capture whole, side by side; first = one frame (the first capture's), the text bands joined",
+          "enum": [
+            "aligned",
+            "each",
+            "first"
+          ],
+          "type": "string"
+        },
+        "height": {
+          "default": 0,
+          "desc": "visible window height; 0 = fitLines decides (else leave as the viewer opens it)",
+          "type": "int"
+        },
+        "keysAdvance": {
+          "default": "",
+          "desc": "advance = keys: the keys of one step right",
+          "type": "string"
+        },
+        "keysFirst": {
+          "default": "^{HOME}",
+          "desc": "keys before the first capture (the top-left of the file)",
+          "type": "string"
+        },
+        "maxHeight": {
+          "default": 900,
+          "type": "int"
+        },
+        "maxTiles": {
+          "default": 40,
+          "type": "int"
+        },
+        "name": {
+          "default": "",
+          "desc": "file name stem of the captures (<name>__01.png .. and <name>__wide.png); empty = the file name",
+          "type": "string"
+        },
+        "needCols": {
+          "default": 0,
+          "desc": "columns the captures must reach (file.line_ends needCols: the widest line + its line end mark); 0 = until the view cannot scroll further",
+          "type": "int"
+        },
+        "rowPx": {
+          "default": 14,
+          "desc": "px a text row (J4 GFIX data pictures: 14)",
+          "type": "int"
+        },
+        "saveDir": {
+          "required": true,
+          "type": "path"
+        },
+        "settleMs": {
+          "default": 700,
+          "desc": "wait after the window appears / after each scroll",
+          "type": "int"
+        },
+        "stitch": {
+          "default": true,
+          "desc": "also merge the captures into <name>__wide.png",
+          "type": "bool"
+        },
+        "textLeft": {
+          "default": 30,
+          "desc": "px from the capture's left edge to column 0 (past the line-number strip)",
+          "type": "int"
+        },
+        "textRight": {
+          "default": 19,
+          "desc": "px from the right edge back to the text area's end (the vertical scroll bar)",
+          "type": "int"
+        },
+        "width": {
+          "default": 0,
+          "desc": "visible window width; 0 = leave as the viewer opens it (the geometry defaults were measured at 1906)",
+          "type": "int"
+        },
+        "windowTitle": {
+          "default": "",
+          "desc": "the viewer window title contains this; empty = the file name",
+          "type": "string"
+        },
+        "windowWaitSec": {
+          "default": 15,
+          "type": "int"
+        },
+        "x": {
+          "default": 40,
+          "type": "int"
+        },
+        "y": {
+          "default": 40,
+          "type": "int"
+        }
+      },
+      "needs": [],
+      "notes": "not_at_line_end: the captures and the merged PNG are kept and named in the message (maxTiles reached, or the view stopped short of needCols: the viewer wraps lines, or its line width setting is narrower than the file). The geometry defaults are the J4 GFIX data pictures (a 1906 px wide window); a capture must come out pixel for pixel, so run at 100 % display scaling.",
+      "outputs": {
+        "atScrollEnd": {
+          "type": "bool"
+        },
+        "coveredCols": {
+          "desc": "columns 0 .. coveredCols-1 are on a capture",
+          "type": "int"
+        },
+        "height": {
+          "type": "int"
+        },
+        "how": {
+          "desc": "per capture after the first: scroll | match | page (how its start was known)",
+          "type": "list"
+        },
+        "layout": {
+          "desc": "@{ textLeft; textRight; bandTop; bandBottom; charPx; pageCols; tileW; tileH; starts } for excel.place_tiles",
+          "type": "map"
+        },
+        "needCols": {
+          "type": "int"
+        },
+        "reachedEnd": {
+          "desc": "needCols > 0: the line end is on the last capture; else the view could not scroll further",
+          "type": "bool"
+        },
+        "starts": {
+          "desc": "the first column of each capture",
+          "type": "list"
+        },
+        "stitched": {
+          "desc": "the merged PNG; empty when stitch = false",
+          "type": "path"
+        },
+        "tiles": {
+          "desc": "the captures, left to right",
+          "type": "list"
+        },
+        "width": {
+          "desc": "its width, px",
+          "type": "int"
+        }
+      },
+      "provides": [],
+      "releases": [],
+      "summary": "Open a text file in a viewer, capture it page by page to the right until the line end, merge into one long PNG",
       "tier": "core"
     },
     "table.day_sets": {
@@ -6572,6 +7198,98 @@
       "summary": "Run a rule table over every record; the worst verdict wins (ng > unknown > ok)",
       "tier": "core"
     },
+    "verify.book_review": {
+      "effects": "read",
+      "example": {
+        "use": "verify.book_review",
+        "with": {
+          "font": "{{profile.layout.evidence.font.name}}",
+          "jobLog": "{{profile.layout.evidence.labels.jobLog}}",
+          "path": "{{steps.book.out.path}}",
+          "sheets": "{{profile.layout.evidence.sheets}}"
+        }
+      },
+      "failures": [
+        {
+          "id": "file_not_found",
+          "transient": false
+        },
+        {
+          "id": "read_failed",
+          "transient": true
+        },
+        {
+          "id": "input_invalid",
+          "transient": false
+        }
+      ],
+      "file": "modules/verify/verify.book_review.ps1",
+      "group": "verify",
+      "id": "verify.book_review",
+      "idempotent": true,
+      "inputs": {
+        "font": {
+          "desc": "the one font every cell with a value must use (profile.layout.evidence.font.name)",
+          "required": true,
+          "type": "string"
+        },
+        "jobLog": {
+          "desc": "the GFIX job-log label on the GFIX receive sheet (profile.layout.evidence.labels.jobLog)",
+          "required": true,
+          "type": "string"
+        },
+        "maxAlert": {
+          "default": 8,
+          "desc": "how many NG lines go to alert (the rest are counted)",
+          "type": "int"
+        },
+        "path": {
+          "desc": "the evidence workbook (.xlsx); read with a shared handle, never written",
+          "required": true,
+          "type": "path"
+        },
+        "sheets": {
+          "desc": "sheet names: sendData, giftResult, gfixResult, compare (profile.layout.evidence.sheets)",
+          "required": true,
+          "type": "map"
+        }
+      },
+      "needs": [],
+      "notes": "Read-only: the .xlsx is opened as a zip with a shared read handle, so a book open in Excel can be reviewed (what Excel has not saved yet is not seen). Pictures are not read: the OCR checks are tools/review/check_book.py's. A WARN never makes the code ng.",
+      "outputs": {
+        "alert": {
+          "desc": "the NG lines (\"where: message (ref)\"), at most maxAlert, then one \"... and N more\"",
+          "type": "list"
+        },
+        "code": {
+          "desc": "ok (no NG; WARN lines may be there) | ng | unknown (dry run, no book)",
+          "type": "string"
+        },
+        "findings": {
+          "desc": "@{ level = NG|WARN; where; message; ref } in check order",
+          "type": "list"
+        },
+        "ng": {
+          "desc": "how many NG findings",
+          "type": "int"
+        },
+        "path": {
+          "type": "path"
+        },
+        "reason": {
+          "desc": "one line for the gate",
+          "type": "string"
+        },
+        "warn": {
+          "desc": "how many WARN findings",
+          "type": "int"
+        }
+      },
+      "provides": [],
+      "releases": [],
+      "summary": "Review an evidence .xlsx without Excel: view, fonts, logs, yellow, labels, job logs, boxes",
+      "tier": "core"
+    },
     "verify.compare_sets": {
       "effects": "pure",
       "example": {
@@ -6790,6 +7508,16 @@
       "id": "verify.df_ranges",
       "idempotent": true,
       "inputs": {
+        "jobLogBytes": {
+          "default": [],
+          "desc": "the bytes each job log uploaded, same order (verify.parse_text names; 1,234 is read as 1234)",
+          "type": "list"
+        },
+        "jobLogs": {
+          "default": [],
+          "desc": "the GFIX job logs (logs.json jobLogs), one per file, as listed; handed back in the pairs' new order (output jobLogs)",
+          "type": "list"
+        },
         "maxExtra": {
           "default": 2,
           "desc": "DF lines past the HOST's last line still lined up (a trailing line the HOST does not show, or a last line OCR missed under a red box); more = not lined up",
@@ -6831,6 +7559,10 @@
         "aligned": {
           "desc": "pairs whose pictures follow the HOST ranges",
           "type": "int"
+        },
+        "jobLogs": {
+          "desc": "the job logs in the output pairs' order (the n-th smallest upload with the n-th shortest file); as listed when they cannot be matched (counts differ, two sizes or two line counts equal, no sizes)",
+          "type": "list"
         },
         "moved": {
           "desc": "the order differs from the input",
@@ -7285,6 +8017,135 @@
       "summary": "Pick the GoAnywhere job logs of one transfer file and judge each run (upload, return code 0, delete, end)",
       "tier": "core"
     },
+    "verify.log_blocks": {
+      "effects": "read",
+      "example": {
+        "use": "verify.log_blocks",
+        "with": {
+          "label": "GIFTReceive.log (GIFT receive result)",
+          "lines": "{{steps.giftLogRows.out.records}}",
+          "pairs": "{{steps.track.out.data.pairs}}"
+        }
+      },
+      "failures": [
+        {
+          "id": "input_invalid",
+          "transient": false
+        }
+      ],
+      "file": "modules/verify/verify.log_blocks.ps1",
+      "group": "verify",
+      "id": "verify.log_blocks",
+      "idempotent": true,
+      "inputs": {
+        "endPattern": {
+          "default": "Receiver\\s+END\\s+(\\S+)",
+          "desc": "regex; group 1 = the transfer id",
+          "type": "string"
+        },
+        "field": {
+          "default": "line",
+          "desc": "records: the field with the text",
+          "type": "string"
+        },
+        "filePattern": {
+          "default": "file stored : \\[[^\\]]*?([^/\\\\\\]]+)\\]",
+          "desc": "regex; group 1 = a stored file name",
+          "type": "string"
+        },
+        "label": {
+          "default": "the log",
+          "desc": "what the lines are, for the reason / alert wording",
+          "type": "string"
+        },
+        "lines": {
+          "default": [],
+          "desc": "the log lines: strings, or records (excel.read_rows) whose field holds the line",
+          "type": "list"
+        },
+        "pairs": {
+          "default": [],
+          "desc": "the DF pairs (track.json pairs); their side file names must be among the stored files",
+          "type": "list"
+        },
+        "repair": {
+          "default": true,
+          "desc": "put a compared file the log did not store right, when exactly one stored file fits (same folder, extension, line count, unused)",
+          "type": "bool"
+        },
+        "shots": {
+          "default": [],
+          "desc": "the DF shots of the pairs, in the same order (track.json dfShots): a repaired pair's shot comes back null (take it again)",
+          "type": "list"
+        },
+        "side": {
+          "default": "left",
+          "desc": "which file of a pair the log stored (left = GIFT)",
+          "enum": [
+            "left",
+            "right"
+          ],
+          "type": "string"
+        },
+        "startPattern": {
+          "default": "Receiver\\s+START\\s+(\\S+)",
+          "desc": "regex; group 1 = the transfer id",
+          "type": "string"
+        }
+      },
+      "needs": [],
+      "notes": "Reads only the stored files a repair would use (exists, line count); writes nothing. A pair whose side has no name (no leftName / left path) is not checked, nor one whose extension the log stored no file of (a ZIP transfer stores the .zip). Stored files are compared by file name, case-insensitive.",
+      "outputs": {
+        "alert": {
+          "desc": "the reason when code is ng, else empty: the gate draws it red",
+          "type": "string"
+        },
+        "code": {
+          "desc": "ok | ng | unknown (no lines, or no START / END / stored file read)",
+          "type": "string"
+        },
+        "ends": {
+          "desc": "transfer ids with an END line, in order",
+          "type": "list"
+        },
+        "files": {
+          "desc": "file names the log stored, in order",
+          "type": "list"
+        },
+        "missing": {
+          "desc": "compared file names the log did not store (after the repair)",
+          "type": "list"
+        },
+        "pairs": {
+          "desc": "the pairs, with repaired sides: feed these to the DF steps",
+          "type": "list"
+        },
+        "reason": {
+          "desc": "one line for the gate",
+          "type": "string"
+        },
+        "repaired": {
+          "desc": "\"<old> -> <new>\" per repaired side",
+          "type": "list"
+        },
+        "shots": {
+          "desc": "the shots input, null where the pair was repaired",
+          "type": "list"
+        },
+        "starts": {
+          "desc": "transfer ids with a START line, in order",
+          "type": "list"
+        },
+        "unpaired": {
+          "desc": "\"END <id> without START\" / \"START <id> without END\"",
+          "type": "list"
+        }
+      },
+      "provides": [],
+      "releases": [],
+      "summary": "Check a pasted receive log: START / END pairs, stored files include the compared files",
+      "tier": "core"
+    },
     "verify.match_record": {
       "effects": "pure",
       "example": {
@@ -7635,6 +8496,88 @@
       "summary": "Parse page text into records with a delimited / labeled / columns / regex grammar",
       "tier": "core"
     },
+    "verify.picture_pixels": {
+      "effects": "read",
+      "example": {
+        "use": "verify.picture_pixels",
+        "with": {
+          "expect": [],
+          "names": [
+            "verifyWide",
+            "verifyWidePng"
+          ],
+          "path": "{{vars.book}}",
+          "sheet": "{{vars.sheet}}"
+        }
+      },
+      "failures": [
+        {
+          "id": "file_not_found",
+          "transient": true
+        },
+        {
+          "id": "read_failed",
+          "transient": true
+        },
+        {
+          "id": "sheet_not_found",
+          "transient": false
+        }
+      ],
+      "file": "modules/verify/verify.picture_pixels.ps1",
+      "group": "verify",
+      "id": "verify.picture_pixels",
+      "idempotent": true,
+      "inputs": {
+        "expect": {
+          "default": [],
+          "desc": "the source PNGs of the matched pictures, in drawing order: their pixel sizes must be kept",
+          "type": "list"
+        },
+        "minScale": {
+          "default": 0.995,
+          "desc": "shown / stored (after a crop) below this = scaled down on the sheet",
+          "type": "any"
+        },
+        "names": {
+          "default": [],
+          "desc": "picture or group names (a group = all its pictures); empty = every picture on the sheet",
+          "type": "list"
+        },
+        "path": {
+          "desc": "the saved .xlsx",
+          "required": true,
+          "type": "path"
+        },
+        "sheet": {
+          "required": true,
+          "type": "string"
+        }
+      },
+      "needs": [],
+      "notes": "A check, never a stop: ng is the gate's alert. Excel keeps a PNG as it was given unless the file's picture compression applies (it resamples pictures shown smaller than they are, down to the default resolution) -- so ng with scale < 1 is the one to fix.",
+      "outputs": {
+        "alert": {
+          "desc": "the reason when code is not ok",
+          "type": "string"
+        },
+        "code": {
+          "desc": "ok | ng | unknown",
+          "type": "string"
+        },
+        "pictures": {
+          "desc": "@{ name; group; media; format; bytes; mediaW; mediaH; shownW; shownH; scale; sourceW; sourceH; verdict; why }",
+          "type": "list"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "provides": [],
+      "releases": [],
+      "summary": "Read a saved workbook: are the named pictures stored and shown at their full pixels (PNG, not resampled)?",
+      "tier": "core"
+    },
     "verify.record_counts": {
       "effects": "pure",
       "example": {
@@ -7706,6 +8649,10 @@
           "desc": "how many files the message names; -1 when no message",
           "type": "int"
         },
+        "fileOf": {
+          "desc": "per count, in the message's order: the index (0-based) of the file it was paired with; -1 when no file",
+          "type": "list"
+        },
         "matched": {
           "desc": "every file agrees with its count (true when there is nothing to compare); a short file counts as agreeing under shortOk",
           "type": "bool"
@@ -7713,8 +8660,12 @@
         "reason": {
           "type": "string"
         },
+        "reordered": {
+          "desc": "the counts were paired with the files in another order than listed (the message's order is not the arrival order)",
+          "type": "bool"
+        },
         "short": {
-          "desc": "per file: how many lines fewer than its count (0 when not short)",
+          "desc": "per count, in the message's order: how many lines fewer its file has (0 when not short)",
           "type": "list"
         },
         "suffix": {

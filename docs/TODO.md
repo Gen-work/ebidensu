@@ -5,6 +5,36 @@ file stays small. Designed-then-shelved work lives in
 [`Parked-Ideas.md`](Parked-Ideas.md) instead; release history lives in
 [`../CHANGELOG.md`](../CHANGELOG.md).
 
+- **gfix-recv: track.json file fingerprints** (10/28, KNOWLEDGE K-54).
+  evidence reuses track.json's `pairs` / `dfShots` from the day track
+  ran; a file put right in DATA\GIFT / DATA\GFIX later is never seen
+  (10/28 LJODWAF1, K-53). v2.38.12 repairs only what the GIFT log can
+  prove. The general fix: `gfixRecv.track` writes each paired file's
+  size + last-write time (and line count) into track.json; `evidence`
+  lists the two folders again first and compares -- all the same: go
+  on; a file changed or gone and exactly one file fits: re-pair, retake
+  its DF, say so (warning + gate.json); otherwise: a red gate line naming
+  the file. Same rule for `dfShots` (a shot of a pair whose file changed
+  is never reused). Needs: `file.list` already gives name / path /
+  lines; add size + mtime, a pure compare step (or a mode of
+  `verify.pair_files`), tests on temp files, evidence wiring.
+- **gfix-recv: review phase -- first office run** (v2.41.0, 10/28).
+  The office PC has no Python, so option (b) was built: `gfixRecv.review`
+  (between evidence and deliver; deliver takes only `review = ok` rows)
+  runs `verify.book_review` = `kernel/BookReview.ps1`, the non-OCR checks
+  of `check_book.py`, reading the saved .xlsx as a zip (no Excel). On the
+  office PC: `Tests\Run-Tests.ps1` (Test-BookReview) + `ebi lint`; run it
+  on today's books and compare with the cloud `check_book.py` on the same
+  books -- the same NG lines are expected, minus the two OCR checks (K-50,
+  K-53), which stay a cloud pass.
+- **gfix-recv: talk about pixel compare / OCR** (10/27, KNOWLEDGE K-51).
+  Neither is stable without a dedicated library: the picture-1 pixel
+  compare false-alarms on hand-pasted pictures (AB1 / U35 / U36), Windows
+  OCR reads MS Gothic 9 as 3 and misses line numbers, Tesseract is
+  cloud-only. Decide with the operator: keep them as hints only, install
+  an OCR library on the office PC, or resume the mock-page template line
+  (Parked-Ideas D2). Until then a picture is replaced only on the
+  operator's o.
 - **ebi-dance: ledger key per day** (10/15, docs/ebi-dance/KNOWLEDGE.md
   K-05). The ledger replays by "<job> | <step>", not by date: resuming an
   old run after the same job came back with a new GFIX_DATE would replay

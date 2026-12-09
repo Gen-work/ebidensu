@@ -14,7 +14,7 @@ a CSV mapping file.
 ## Repository
 
 Remote: `gen-work/ebidensu`
-Branch convention: `claude/<slug>`
+Branch convention: `claude/<slug>`. Before the operator runs anything: `docs/ebi-dance/OPERATOR.md`.
 Local clone: configure per environment (do not commit personal paths).
 
 Versioning: use `MAJOR.MINOR.PATCH`; release headings in `CHANGELOG.md` carry the current `vX.Y.Z`. See `docs/Versioning.md` for bump rules and release automation guidance.
@@ -191,11 +191,19 @@ kernel/                 runner internals. Json.ps1 (P1-35: the ONE JSON
                         Dashboard.ps1 (`ebi status` / `ebi menu`: phases = the
                         workflows naming the profile, in worklist.json verdict-
                         column order; the menu runs ebi.ps1 in a CHILD PowerShell).
+                        Xlsx.ps1 (an .xlsx read as zipped XML, no Excel) +
+                        BookReview.ps1 (check_book.py's non-OCR checks, behind
+                        verify.book_review / gfixRecv.review; Test-BookReview).
+                        Stitch.ps1 (long snaps: line ends + page stitch; Test-Stitch).
 workflows/              JSON workflows (the artifact a human or Agent writes).
                         spike.capture_window.json is the P0-08 end-to-end
-                        spike (prepare -> ensure -> capture one window).
-                        gfixRecv.*.json: GFIX receive day (docs/gfix-recv/RUNBOOK.zh.md).
-                        kadou.*.json: JJODWDBx 稼働確認, profile jod-kadou (docs/kadou/RUNBOOK.zh.md).
+                        spike (prepare -> ensure -> capture one window). kadou.*.json: docs/kadou/RUNBOOK.zh.md.
+                        gfixRecv.*.json: GFIX receive day (docs/gfix-recv/RUNBOOK.zh.md);
+                        gfixRecv.review runs between evidence and deliver
+                        (deliver takes only review = ok rows).
+                        pom/gfixRecv.pomPlan.json + pom/gfixRecv.pom.json:
+                        the POM rerun day (RUNBOOK 4c; a separate work
+                        folder; kept out of the day menu by the subfolder).
 ebi.ps1                 ebi-dance CLI entry (P1-10, P2): help [<step>] / lint /
                         explain / dryrun / run (-Resume [-RunId], -Only, -Operator,
                         -Limit, -Var k=v, -Profile, -TimeWindow "from..to") /
@@ -285,35 +293,19 @@ ProcessTimeParse.ps1    pure HM processing start/end/duration helpers for the
                         RecordCount falls back to the count immediately before
                         the result diamond when no datestamp anchors it (JDL).
                         No Excel/OCR. Unit-tested (Tests\Test-ProcessTimeParse.ps1).
-ProcessTimeCheck.ps1    pure ProcessTime output-workbook audit ("check") column
-                        module (dot-source, no param(), no COM): Get-ProcessTime
-                        CheckColumnSpec returns the data-driven spec for the
-                        columns appended after A..H -- I 処理時間(検算) (=E-D),
-                        J チェック (T/F compare of written vs re-derived
-                        duration), K 件数チェック (record-count check; first
-                        version flags a blank/zero/non-numeric count) -- and
-                        New-ProcessTimeCheckFormula fills a formula template's
-                        {0} with a row number. With -CountReference
-                        (Resolve-ProcessTimeCountReference expands {Tag}/
-                        {Month} in the reference workbook/sheet names;
-                        New-ProcessTimeExternalRange builds the
-                        'dir\[Book.xlsx]Sheet'!$O$1:$O$20000 qualifier;
-                        New-ProcessTimeCountLookupFormula emits the operator's
-                        INDEX/MATCH) and the spec grows to four columns --
-                        K 件数(参照) pulls the EXPECTED count out of the
-                        project's monthly workbook and L 件数チェック compares
-                        it against the OCR-read count. The layout is
-                        ALWAYS I/J/K/L -- with no reference configured K holds
-                        an inert TEXT placeholder carrying <DIR>/<BOOK>/
-                        <SHEET> tokens (New-ProcessTimeCountPlaceholderFormula,
-                        CountReference.PlaceholderWhenUnset) -- and L compares
-                        the count against K when K has a value, else against
-                        the SAME correl's other side (GIFT vs GFIX) via
-                        Get-ProcessTimeCountPairMap + the template's {1}.
-                        Equal counts read OK, INCLUDING 0 vs 0. ProcessTime.ps1's COM-side
-                        Set-ProcessTimeCheckColumns walks the spec to write the
-                        headers/formulas/number-formats uniformly after the
-                        data rows. Japanese headers via [char]. Unit-tested
+ProcessTimeCheck.ps1    pure ProcessTime output-workbook audit ("check") columns
+                        (dot-source, no param(), no COM): Get-ProcessTimeCheck
+                        ColumnSpec -> the data-driven spec for the columns
+                        after A..H, ALWAYS I/J/K/L -- I = E-D re-derived, J
+                        T/F duration check, K the expected count (an INDEX/
+                        MATCH into the monthly reference workbook, or an inert
+                        placeholder when none is configured), L the count
+                        check (vs K, else vs the same correl's other side;
+                        0 vs 0 is OK). Formula / reference helpers: New-
+                        ProcessTimeCheckFormula, Resolve-ProcessTimeCount
+                        Reference, New-ProcessTimeExternalRange. ProcessTime
+                        .ps1's Set-ProcessTimeCheckColumns writes the spec.
+                        Japanese headers via [char]. Unit-tested
                         (Tests\Test-ProcessTimeCheck.ps1).
 
   -- modules/verify/ : the same pure libs, moved out of the repo root by
@@ -565,7 +557,7 @@ Tests/                  Run-Tests.ps1 (parse-checks every .ps1 in the tree, then
 tools/review/           Python side tool (NOT a phase/step): read-only pre-delivery
                         self-review of J4 workbooks (check_book.py checks,
                         drawings.py by cell anchors). tools/review/README.md;
-                        patterns: KNOWLEDGE.md section 5 (K-36..K-42).
+                        patterns: KNOWLEDGE.md section 5 (K-36..K-46).
 docs/Parked-Ideas.md    designed-then-deliberately-shelved work, with what
                         it would take to resume. NOT on the TODO list.
                         Currently holds the whole D2 image-check line
@@ -636,6 +628,19 @@ JenkinsDownload.ps1     Jenkins receive-file download glue: Select-Jenkins
                         (reports the passed-over entries as Superseded).
                         Unit-tested via Tests\Test-JenkinsDownload.ps1.
 Probe-Shapes.ps1        lists all shapes in an evidence workbook (calibration aid)
+PomBook.ps1             pure POM-book sheet plan (dot-source, no param(), no
+                        COM; needs ProjectLabels.ps1 first): Get-PomBookPlan
+                        turns an old-layout book's sheet names into rename /
+                        copy / new-compare actions so GFIX send/recv result
+                        appear twice, (henkou-mae) = first run and (henkou-go)
+                        = the rerun after the fix, plus a blank GFIX
+                        before/after compare sheet; GIFT sheets and
+                        GIFT-vs-GFIX stay in place. Unit-tested
+                        (Tests\Test-PomBook.ps1).
+Convert-PomBook.ps1     STANDALONE (has param(): -File / &). Performs the
+                        PomBook plan with Excel COM on a COPY of each book
+                        in -OutDir (default <dir>\pom_converted); originals
+                        never touched; -DryRun prints the plan, no Excel.
 Probe-SheetFormat.ps1   read-only cell-FORMAT probe (calibration aid):
                         dumps a workbook's / one sheet's column widths, row
                         heights and distinct format signatures (NumberFormat,
@@ -662,14 +667,14 @@ Only files with **no** `param()` block are ever dot-sourced. In the repo root:
 `ProjectLabels.ps1`, `ProgressLog.ps1`, `AlignCompare.ps1`, `ConfigOverlay.ps1`,
 `Common.ps1`, `WorkbookResolver.ps1`, `SendMetadata.ps1`, `OcrWindows.ps1`,
 `EvidenceImageExport.ps1`, `SnapLocalize.ps1`, `Find-ActiveHighlightRow.ps1`,
-`ProcessTimeParse.ps1`, `ProcessTimeCheck.ps1`. In `modules/verify/`:
+`ProcessTimeParse.ps1`, `ProcessTimeCheck.ps1`, `PomBook.ps1`. In `modules/verify/`:
 `GfixLog.ps1`, `GfixJobList.ps1`, `ScreenRegion.ps1`, `SnapVerify.ps1`,
 `OwnerFilter.ps1`, `GiftMqProcessTime.ps1`. In `legacy/`: `OldSnapVerify.ps1`, `PixelDigitMatch.ps1`,
 `OldSnapPixelVerify.ps1`, `TimeDigitVerify.ps1`. In `kernel/`: `Json.ps1`, `Trace.ps1`,
 `Registry.ps1`, `Worklist.ps1`, `Ledger.ps1`, `Gate.ps1`, `Docs.ps1`, `Help.ps1`,
 `Lint.ps1`, `Explain.ps1`, `Profile.ps1`, `Runner.ps1`, `Context.ps1`, `Key.ps1`,
 `Native.ps1`, `Image.ps1`, `Table.ps1`, `Parse.ps1`, `Rules.ps1`, `ProfileCheck.ps1`,
-`GrammarTune.ps1`, `Mask.ps1`, `LogText.ps1`, `Layout.ps1`, `RichClip.ps1`, `Excel.ps1`, `Dashboard.ps1`, `Ocr.ps1`, `Mail.ps1`. Every `modules/**/<group>.<verb>.ps1` step file is dot-sourced by
+`GrammarTune.ps1`, `Mask.ps1`, `LogText.ps1`, `Layout.ps1`, `RichClip.ps1`, `Excel.ps1`, `Dashboard.ps1`, `Ocr.ps1`, `Mail.ps1`, `Xlsx.ps1`, `BookReview.ps1`, `Stitch.ps1`. Every `modules/**/<group>.<verb>.ps1` step file is dot-sourced by
 the runner too (STEP-CONTRACT: no `param()`, helpers prefixed with the step id).
 In `Tests/`: `_TestCommon.ps1`, `DocsCheck.ps1`, `StepContract.ps1`, `StepDryRun.ps1`.
 All phase scripts have `param()` and are called via `& $path @args`.
@@ -855,11 +860,6 @@ every .ps1 + runs the unit tests). Encoding check: `powershell -File Check-Encod
 - **Align recv sheets are never synced** — recv sheets hold operator-captured evidence;
   only the host-team-managed send sheets are fetched from J4.
 - **Align -Apply** syncs values + formats (Range.Copy) and is experimental.
-
-## Working with the operator
-
-Before handing the operator anything to run, read `docs/ebi-dance/OPERATOR.md`:
-ready-to-paste commands (branch, env, paths), read back and get a yes before acting.
 
 ## TODOs
 

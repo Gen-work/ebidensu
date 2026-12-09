@@ -22,6 +22,7 @@
     { "name": "GFIX_DATE", "role": "text", "default": "" },
     { "name": "GFIX_TIME", "role": "time", "default": "" },
     { "name": "FileCount", "role": "text", "default": "-1" },
+    { "name": "GFIX_COUNTS", "role": "text", "default": "", "_doc": "the counts of the Teams start message (e.g. 815件、46件) as gfixRecv.track first read them: a rerun with no message takes them from here, so the reply still carries the record counts (10/27)" },
     { "name": "Owner", "role": "owner", "default": "" },
     { "name": "WORKDAY", "role": "day", "fallback": "GFIX_DATE", "default": "", "_doc": "the day the plan picked this row for (yyyy-MM-dd). The day phases take only today's rows (-AllDays for every day); GFIX_DATE stays the day the GFIX job ran" },
     { "name": "hold", "role": "hold", "default": "", "_doc": "not blank = on hold, with the reason (HOST 待ち): every phase leaves the row out until it is cleared (menu h)" },
@@ -31,6 +32,7 @@
     { "name": "track", "role": "verdict", "default": "", "doneFile": "capture/gfix/{{item.keySafe}}/track.json", "values": { "ok": "ok", "ng": "ng", "unknown": "", "pending": "" } },
     { "name": "logs", "role": "verdict", "default": "", "doneFile": "capture/gfix/{{item.keySafe}}/logs.json", "values": { "ok": "ok", "ng": "ng", "unknown": "", "pending": "" } },
     { "name": "evidence", "role": "verdict", "default": "", "doneFile": "capture/gfix/{{item.keySafe}}/gate.json", "values": { "ok": "ok", "ng": "ng", "unknown": "", "pending": "" } },
+    { "name": "review", "role": "verdict", "default": "", "doneFile": "capture/gfix/{{item.keySafe}}/review.json", "_doc": "gfixRecv.review (10/28): the book's self-review without Excel / Python (kernel/BookReview.ps1, the non-OCR checks of tools/review/check_book.py); deliver takes only rows whose review is ok", "values": { "ok": "ok", "ng": "ng", "unknown": "", "pending": "" } },
     { "name": "deliver", "role": "verdict", "default": "", "values": { "ok": "ok", "ng": "ng", "unknown": "", "pending": "" } },
     { "name": "note", "role": "text", "default": "" }
   ]

@@ -4,16 +4,16 @@
 > **Do not edit.** `Tests/Test-Docs.ps1` regenerates it and fails on drift; the
 > Agent-facing twin is `catalog.json`. Contract: `spec/STEP-CONTRACT.md`.
 
-96 step(s) in 9 group(s).
+103 step(s) in 9 group(s).
 
 | group | steps |
 |-------|-------|
 | browser | `browser.assert_page`, `browser.download_each`, `browser.ensure`, `browser.fill`, `browser.find`, `browser.focus_body`, `browser.navigate`, `browser.read_text`, `browser.send_keys`, `browser.submit`, `browser.tab_to`, `browser.wait_for` |
-| screen | `screen.capture_region`, `screen.capture_window`, `screen.compare_strip`, `screen.crop`, `screen.find_ink_rows`, `screen.find_window`, `screen.fit_window`, `screen.launch_capture`, `screen.list_rects`, `screen.ocr`, `screen.read_line_numbers`, `screen.row_region`, `screen.save` |
-| file | `file.assert_exists`, `file.compare`, `file.convert_encoding`, `file.download`, `file.extract_blocks`, `file.find`, `file.list`, `file.move`, `file.read_json`, `file.read_text`, `file.set_aside`, `file.wait_for_download`, `file.wait_unlocked`, `file.write_json` |
-| excel | `excel.append_row`, `excel.close`, `excel.copy_picture`, `excel.ensure_app`, `excel.export_pictures`, `excel.highlight`, `excel.insert_pictures`, `excel.label_sections`, `excel.mark_rows`, `excel.open`, `excel.place_picture`, `excel.quit_app`, `excel.read_rows`, `excel.snap_list`, `excel.stack_plan`, `excel.tidy`, `excel.write_cell`, `excel.write_lines` |
+| screen | `screen.capture_region`, `screen.capture_window`, `screen.compare_strip`, `screen.crop`, `screen.find_ink_rows`, `screen.find_window`, `screen.fit_window`, `screen.launch_capture`, `screen.list_rects`, `screen.ocr`, `screen.read_line_numbers`, `screen.row_region`, `screen.save`, `screen.stitch_scroll` |
+| file | `file.assert_exists`, `file.compare`, `file.convert_encoding`, `file.download`, `file.extract_blocks`, `file.find`, `file.line_ends`, `file.list`, `file.move`, `file.read_json`, `file.read_text`, `file.set_aside`, `file.wait_for_download`, `file.wait_unlocked`, `file.write_json` |
+| excel | `excel.append_row`, `excel.close`, `excel.copy_picture`, `excel.ensure_app`, `excel.export_pictures`, `excel.highlight`, `excel.insert_pictures`, `excel.label_sections`, `excel.mark_rows`, `excel.open`, `excel.place_picture`, `excel.place_tiles`, `excel.prepare_sheet`, `excel.quit_app`, `excel.read_rows`, `excel.snap_list`, `excel.stack_plan`, `excel.tidy`, `excel.write_cell`, `excel.write_lines` |
 | table | `table.day_sets`, `table.ensure_columns`, `table.key`, `table.load`, `table.save`, `table.select`, `table.set`, `table.upsert` |
-| verify | `verify.assert`, `verify.assert_each`, `verify.compare_sets`, `verify.crosscheck`, `verify.derive_fields`, `verify.df_ranges`, `verify.file_window`, `verify.filter_records`, `verify.find_token`, `verify.job_logs`, `verify.match_record`, `verify.nearest_time`, `verify.owner_pattern`, `verify.pair_files`, `verify.parse_text`, `verify.record_counts`, `verify.time_candidates`, `verify.time_window` |
+| verify | `verify.assert`, `verify.assert_each`, `verify.book_review`, `verify.compare_sets`, `verify.crosscheck`, `verify.derive_fields`, `verify.df_ranges`, `verify.file_window`, `verify.filter_records`, `verify.find_token`, `verify.job_logs`, `verify.log_blocks`, `verify.match_record`, `verify.nearest_time`, `verify.owner_pattern`, `verify.pair_files`, `verify.parse_text`, `verify.picture_pixels`, `verify.record_counts`, `verify.time_candidates`, `verify.time_window` |
 | human | `human.choose`, `human.draft_mail`, `human.gate`, `human.input`, `human.paste`, `human.pick`, `human.prepare`, `human.share` |
 | progress | `progress.event`, `progress.status` |
 | flow | `flow.checkpoint`, `flow.redo`, `flow.require` |
@@ -149,13 +149,14 @@ Ctrl+F search for an exact string; report whether it hit
 | input | type | required | default | enum | desc |
 |-------|------|----------|---------|------|------|
 | `closeAfter` | bool |  | false |  | press Esc afterwards (the highlight goes away too) |
+| `readPage` | bool |  | true |  | read the page text first (Ctrl+A / Ctrl+C) for hit; false = no page selection is made, hit stays false |
 | `term` | string | yes |  |  | the exact string to search for |
 | `waitMs` | int |  | 400 |  | wait after the search |
 | `window` | session:window | yes |  |  | the browser window |
 
 | output | type | desc |
 |--------|------|------|
-| `hit` | bool | the page text contains the term |
+| `hit` | bool | the page text contains the term (false when readPage is false) |
 | `rect` | rect | pixel rect of the active match; null (P3: browser.find_active_row) |
 
 failures: `foreground_lost` (transient), `clipboard_error` (transient)
@@ -259,12 +260,14 @@ Send a SendKeys sequence to a registered window
 
 | input | type | required | default | enum | desc |
 |-------|------|----------|---------|------|------|
+| `copyAfter` | bool |  | false |  | then Ctrl+C and read the clipboard (emptied first) into copied -- e.g. what Esc left selected after a Ctrl+F |
 | `sequence` | string | yes |  |  | SendKeys syntax, e.g. ^{f} or {ESC} |
 | `waitMs` | int |  | 300 |  | wait after sending |
 | `window` | session:window | yes |  |  | the window that receives the keys |
 
 | output | type | desc |
 |--------|------|------|
+| `copied` | string | copyAfter: the clipboard text after Ctrl+C (empty when nothing was selected) |
 | `sent` | string | the sequence that was sent |
 
 failures: `foreground_lost` (transient)
@@ -502,7 +505,7 @@ Find the bands of pixel rows carrying ink in a vertical strip of a PNG
 
 | input | type | required | default | enum | desc |
 |-------|------|----------|---------|------|------|
-| `ink` | string |  | dark | dark, blue |  |
+| `ink` | string |  | dark | dark, blue, orange, yellow | dark text \| blue link text \| orange Ctrl+F active match \| yellow the other Ctrl+F matches |
 | `maxLuma` | int |  | 160 |  | dark: pixels darker than this |
 | `mergeGap` | int |  | 1 |  | blank rows a band may contain |
 | `minHeight` | int |  | 4 |  | thinner bands are dropped (underlines, borders) |
@@ -652,10 +655,15 @@ Locate target list entries in an end-scrolled screenshot; one rect per run
 
 | input | type | required | default | enum | desc |
 |-------|------|----------|---------|------|------|
+| `allowAbove` | bool |  | false |  | bands from the bottom: targets above the picture -> ok with above = true instead of not_found |
+| `anchorBands` | list |  | [] |  | screen.find_ink_rows bands of the hit highlight (ink orange); exactly one is the anchor row |
+| `anchorName` | string |  | (empty) |  | the entry the picture is anchored on (the Ctrl+F hit); with anchorBands |
 | `bands` | list |  | [] |  | screen.find_ink_rows bands of the entry column |
 | `height` | int |  | 25 |  | box height for one row, px |
+| `hitText` | string |  | (empty) |  | anchor mode: the text the hit selected (copied after Esc); not anchorName -> wrong_hit, empty -> warning hit_unverified |
 | `lastRowCenterY` | int |  | 0 |  | fallback when bands is empty: centre of the last row, px |
 | `names` | list | yes |  |  | every entry of the list in page order (parsed page text) |
+| `otherHits` | list |  | [] |  | anchor mode: bands of the other matches (ink yellow); any -> wrong_hit (the find bar is not searching for anchorName alone) |
 | `rowPitch` | int |  | 20 |  | fallback row pitch, px |
 | `targets` | list | yes |  |  | the entries to box |
 | `width` | int | yes |  |  |  |
@@ -663,17 +671,19 @@ Locate target list entries in an end-scrolled screenshot; one rect per run
 
 | output | type | desc |
 |--------|------|------|
+| `above` | bool | bands from the bottom: some target is above the top of the picture |
+| `anchor` | string | the topmost target in page order (what to Ctrl+F when above) |
 | `missing` | list | targets not among names, or above the top of the picture |
 | `rects` | list | @{ x; y; w; h; names } in image px |
-| `source` | string | bands \| pitch |
+| `source` | string | bands \| anchor \| pitch |
 
-failures: `not_found` (not transient)
+failures: `not_found` (not transient), `wrong_hit` (not transient)
 
 ```json
 {"id":"list_rects","use":"screen.list_rects","with":{"bands":"{{steps.ink.out.bands}}","names":"{{steps.rec.out.names}}","targets":"{{steps.mine.out.plucked}}","width":892,"x":445}}
 ```
 
-Notes: not_found when no target can be placed at all. Bands are matched from the bottom only as far as there are bands; an entry scrolled off the top is reported missing, not boxed at a guessed place.
+Notes: not_found when no target can be placed at all (with allowAbove: unless the reason is targets above the picture). Bands are matched from the bottom, or from the anchor band when anchorName is set, only as far as there are bands; an entry outside the picture is reported missing, not boxed at a guessed place. Anchor mode: the anchor row keeps its place even when its own link text lost the blue under the highlight.
 
 ### `screen.ocr`
 
@@ -798,6 +808,70 @@ failures: `file_not_found` (not transient), `save_failed` (transient)
 ```
 
 Notes: An existing file of the same name is replaced: re-running a key re-captures it. A key that had to be folded is reported as a warning (key_folded).
+
+### `screen.stitch_scroll`
+
+Open a text file in a viewer, capture it page by page to the right until the line end, merge into one long PNG
+
+- file: `modules/screen/screen.stitch_scroll.ps1`
+- effects: `ui` / tier: `core` / idempotent: `true`
+- needs: - / provides: - / releases: -
+
+| input | type | required | default | enum | desc |
+|-------|------|----------|---------|------|------|
+| `advance` | list |  | ["message","click"] |  | how to scroll a page right, tried in order until the view moves: message \| click \| keys |
+| `args` | list |  | [] |  | arguments before the file (e.g. a read-only switch) |
+| `bandBottom` | int |  | -18 |  | row after the stitched band; <= 0 from the bottom (the horizontal scroll bar is left out) |
+| `bandTop` | int |  | 76 |  | first row stitched (the ruler); the rows above come from the first capture only |
+| `charPx` | int |  | 7 |  | px a half-width column |
+| `chromePx` | int |  | 110 |  | px of the window that is not text rows: title, menu, toolbar, ruler (92) + the horizontal scroll bar and border (18); 166 = 3 lines + [EOF] |
+| `clickBottom` | int |  | 8 |  | ... and from its bottom edge |
+| `clickRight` | int |  | 40 |  | advance = click when the scroll bar cannot be found: px from the capture's right edge |
+| `close` | bool |  | true |  | close the viewer after (only a window this step opened) |
+| `exe` | path | yes |  |  | the text viewer |
+| `file` | path | yes |  |  | the text file (also what the window title must show) |
+| `fitLines` | int |  | 0 |  | height = 0: size the window to show this many lines and the [EOF] row, no more (file.line_ends lines); capped by maxHeight |
+| `frame` | string |  | aligned | aligned, each, first | the merged PNG: aligned = every capture with its window frame, the later ones cropped by the line-number strip and laid on the one before so the text runs on (the J4 books' own layout, as excel.place_tiles puts it on a sheet); each = every capture whole, side by side; first = one frame (the first capture's), the text bands joined |
+| `height` | int |  | 0 |  | visible window height; 0 = fitLines decides (else leave as the viewer opens it) |
+| `keysAdvance` | string |  | (empty) |  | advance = keys: the keys of one step right |
+| `keysFirst` | string |  | ^{HOME} |  | keys before the first capture (the top-left of the file) |
+| `maxHeight` | int |  | 900 |  |  |
+| `maxTiles` | int |  | 40 |  |  |
+| `name` | string |  | (empty) |  | file name stem of the captures (<name>__01.png .. and <name>__wide.png); empty = the file name |
+| `needCols` | int |  | 0 |  | columns the captures must reach (file.line_ends needCols: the widest line + its line end mark); 0 = until the view cannot scroll further |
+| `rowPx` | int |  | 14 |  | px a text row (J4 GFIX data pictures: 14) |
+| `saveDir` | path | yes |  |  |  |
+| `settleMs` | int |  | 700 |  | wait after the window appears / after each scroll |
+| `stitch` | bool |  | true |  | also merge the captures into <name>__wide.png |
+| `textLeft` | int |  | 30 |  | px from the capture's left edge to column 0 (past the line-number strip) |
+| `textRight` | int |  | 19 |  | px from the right edge back to the text area's end (the vertical scroll bar) |
+| `width` | int |  | 0 |  | visible window width; 0 = leave as the viewer opens it (the geometry defaults were measured at 1906) |
+| `windowTitle` | string |  | (empty) |  | the viewer window title contains this; empty = the file name |
+| `windowWaitSec` | int |  | 15 |  |  |
+| `x` | int |  | 40 |  |  |
+| `y` | int |  | 40 |  |  |
+
+| output | type | desc |
+|--------|------|------|
+| `atScrollEnd` | bool |  |
+| `coveredCols` | int | columns 0 .. coveredCols-1 are on a capture |
+| `height` | int |  |
+| `how` | list | per capture after the first: scroll \| match \| page (how its start was known) |
+| `layout` | map | @{ textLeft; textRight; bandTop; bandBottom; charPx; pageCols; tileW; tileH; starts } for excel.place_tiles |
+| `needCols` | int |  |
+| `reachedEnd` | bool | needCols > 0: the line end is on the last capture; else the view could not scroll further |
+| `starts` | list | the first column of each capture |
+| `stitched` | path | the merged PNG; empty when stitch = false |
+| `tiles` | list | the captures, left to right |
+| `width` | int | its width, px |
+
+failures: `file_not_found` (not transient), `no_window` (transient), `foreground_lost` (transient), `save_failed` (transient), `geometry` (not transient), `not_at_line_end` (not transient)
+
+```json
+{"id":"stitch_scroll","use":"screen.stitch_scroll","with":{"args":["-R"],"exe":"{{vars.viewer}}","file":"{{vars.dataFile}}","needCols":"{{steps.eol.out.needCols}}","saveDir":"capture/wide"}}
+```
+
+Notes: not_at_line_end: the captures and the merged PNG are kept and named in the message (maxTiles reached, or the view stopped short of needCols: the viewer wraps lines, or its line width setting is narrower than the file). The geometry defaults are the J4 GFIX data pictures (a 1906 px wide window); a capture must come out pixel for pixel, so run at 100 % display scaling.
 
 ## file
 
@@ -997,6 +1071,42 @@ failures: `dir_not_found` (not transient), `file_not_found` (transient), `ambigu
 ```
 
 Notes: file_not_found is transient on purpose: a download that has not landed yet is the usual cause, and a retry after a wait is the right first move. Match order is kernel/Key.ps1's: exact stem, suffix/prefix rules stripped (the batch stamp), full-width folded, case folded; the first tier with hits wins.
+
+### `file.line_ends`
+
+Line ends (CRLF / LF / CR) of a text file and the width of its widest line in editor columns
+
+- file: `modules/file/file.line_ends.ps1`
+- effects: `read` / tier: `core` / idempotent: `true`
+- needs: - / provides: - / releases: -
+
+| input | type | required | default | enum | desc |
+|-------|------|----------|---------|------|------|
+| `encoding` | string |  | sjis | sjis, utf8 | sjis: a 2-byte character is 2 columns (also right for plain ASCII); utf8: wide characters 2. A UTF-8 BOM switches to utf8 |
+| `expect` | string |  | (empty) | , CRLF, LF, CR | the line end the file must have; another one is the alert |
+| `path` | path | yes |  |  | relative: under the work dir |
+| `tabWidth` | int |  | 4 |  | the editor's tab width |
+
+| output | type | desc |
+|--------|------|------|
+| `alert` | string | mixed line ends, or not the expected one; else empty |
+| `bytes` | int |  |
+| `cr` | int |  |
+| `crlf` | int |  |
+| `eol` | string | CRLF \| LF \| CR \| mixed \| none |
+| `lastEol` | bool | the last line ends with a line end |
+| `lf` | int |  |
+| `lines` | int |  |
+| `longestChars` | int |  |
+| `longestCols` | int | its width without the line end, columns |
+| `longestLine` | int | 1-based |
+| `needCols` | int | columns a capture must reach to show that line's end mark |
+
+failures: `file_not_found` (transient)
+
+```json
+{"id":"line_ends","use":"file.line_ends","with":{"expect":"LF","path":"{{vars.dataFile}}"}}
+```
 
 ### `file.list`
 
@@ -1478,6 +1588,7 @@ Write the labels of each picture set (one row above it) from the matching set on
 
 | output | type | desc |
 |--------|------|------|
+| `cleared` | list | "B66=JJPCRS12" per stale label cleared (an earlier run wrote it where no set starts now) |
 | `missing` | list | set numbers with no label row on fromSheet (label them by hand) |
 | `sets` | int | picture sets found in shapes |
 | `written` | list | "B66=JJPCRS12" per cell written |
@@ -1488,7 +1599,7 @@ failures: `sheet_not_found` (not transient), `write_failed` (transient)
 {"id":"label_sections","use":"excel.label_sections","with":{"cells":{"B":"A","G":"B"},"fromSheet":"data","shapes":"{{steps.dfPics.out.shapes}}","sheet":"compare","startAt":2,"workbook":"wb"}}
 ```
 
-Notes: A set with no label row on fromSheet is left as it is and named in missing (warning label_missing). Cells are written as plain text, like excel.write_cell.
+Notes: A set with no label row on fromSheet is left as it is and named in missing (warning label_missing). Cells are written as plain text, like excel.write_cell. Stale labels (a source label text in a target column, below the first picture, on no set's label row) are cleared.
 
 ### `excel.mark_rows`
 
@@ -1594,6 +1705,75 @@ failures: `sheet_not_found` (not transient), `file_not_found` (transient), `inse
 ```
 
 Notes: Not idempotent for replace = none (a rerun adds a second copy); atCell and first replace what is there, so a rerun ends with one picture.
+
+### `excel.place_tiles`
+
+Put page captures of a long line side by side on a sheet, lined up by column, cropped and grouped
+
+- file: `modules/excel/excel.place_tiles.ps1`
+- effects: `write` / tier: `core` / idempotent: `true`
+- needs: `excel` / provides: - / releases: -
+
+| input | type | required | default | enum | desc |
+|-------|------|----------|---------|------|------|
+| `cell` | string |  | B4 |  | top-left cell of the first capture |
+| `cropStrip` | bool |  | true |  | crop the line-number strip (textLeft px) off every capture after the first |
+| `gapRows` | int |  | 0 |  | added to nextRow |
+| `group` | bool |  | true |  | group the pictures into one shape (Ctrl+G) |
+| `layout` | map |  | {} |  | screen.stitch_scroll layout: starts, charPx, textLeft, tileW; empty = the pictures one after another, uncropped (the merged PNG: one picture) |
+| `name` | string |  | verifyWide |  | name of the group (pictures: <name>_1 ..; a single picture is called name itself); an earlier run's shapes of that name are replaced |
+| `row` | int |  | 0 |  | > 0: that row of cell's column instead (excel.place_picture nextRow: under the merged picture) |
+| `sheet` | string | yes |  |  |  |
+| `tiles` | list | yes |  |  | the captures, left to right (screen.stitch_scroll tiles) |
+| `workbook` | session:workbook | yes |  |  |  |
+
+| output | type | desc |
+|--------|------|------|
+| `name` | string | the group (or the single picture; group = false: the first picture) |
+| `nextRow` | int | first row below the pictures, plus gapRows |
+| `removed` | int | shapes of an earlier run replaced |
+| `scale` | any | points a capture pixel (0.75 = native at 96 dpi) |
+| `shapes` | list | picture names, left to right |
+| `widthPt` | any | width of the whole, points |
+
+failures: `sheet_not_found` (not transient), `file_not_found` (transient), `input_invalid` (not transient), `insert_failed` (transient)
+
+```json
+{"id":"place_tiles","use":"excel.place_tiles","with":{"cell":"B20","layout":"{{steps.wide.out.layout}}","sheet":"data","tiles":"{{steps.wide.out.tiles}}","workbook":"wb"}}
+```
+
+Notes: Idempotent by name: a rerun deletes the group / pictures an earlier run named <name> / <name>_<n> first; pictures put there by hand are never touched. Every picture goes in at its native size (AddPicture -1 / -1), never scaled.
+
+### `excel.prepare_sheet`
+
+Create a sheet from another one's look when missing, and clear its shapes / values / fills except keepCells
+
+- file: `modules/excel/excel.prepare_sheet.ps1`
+- effects: `write` / tier: `core` / idempotent: `true`
+- needs: `excel` / provides: - / releases: -
+
+| input | type | required | default | enum | desc |
+|-------|------|----------|---------|------|------|
+| `after` | string |  | (empty) |  | a new sheet goes right after this one; empty = right after template |
+| `clearExisting` | bool |  | true |  | false = only create a missing sheet, leave an existing one as it is |
+| `keepCells` | list |  | ["A1"] |  | cells whose value survives the clear (the A1 sheet-name formula) |
+| `sheet` | string | yes |  |  | the sheet to prepare |
+| `template` | string |  | (empty) |  | when sheet is missing: copy this sheet (its look) and name the copy sheet; empty = a missing sheet is a failure |
+| `workbook` | session:workbook | yes |  |  |  |
+
+| output | type | desc |
+|--------|------|------|
+| `created` | bool | the sheet was made by this call |
+| `shapesRemoved` | int | shapes deleted by the clear (a group counts once) |
+| `sheet` | string | the sheet name |
+
+failures: `sheet_not_found` (not transient), `write_failed` (transient)
+
+```json
+{"id":"prepare_sheet","use":"excel.prepare_sheet","with":{"keepCells":["A1","B3"],"sheet":"hostVsOpen","template":"compare","workbook":"wb"}}
+```
+
+Notes: The clear keeps the cells' formats (fonts, borders) but removes fill colours (the yellow highlight rows). Column widths and row heights are not touched.
 
 ### `excel.quit_app`
 
@@ -2129,6 +2309,40 @@ failures: `rules_invalid` (not transient)
 
 Notes: An empty list is ok (nothing failed) -- pair it with a filter step that fails not_found when the rows are missing. The same rule table as verify.assert, so a profile keeps one vocabulary of rules.
 
+### `verify.book_review`
+
+Review an evidence .xlsx without Excel: view, fonts, logs, yellow, labels, job logs, boxes
+
+- file: `modules/verify/verify.book_review.ps1`
+- effects: `read` / tier: `core` / idempotent: `true`
+- needs: - / provides: - / releases: -
+
+| input | type | required | default | enum | desc |
+|-------|------|----------|---------|------|------|
+| `font` | string | yes |  |  | the one font every cell with a value must use (profile.layout.evidence.font.name) |
+| `jobLog` | string | yes |  |  | the GFIX job-log label on the GFIX receive sheet (profile.layout.evidence.labels.jobLog) |
+| `maxAlert` | int |  | 8 |  | how many NG lines go to alert (the rest are counted) |
+| `path` | path | yes |  |  | the evidence workbook (.xlsx); read with a shared handle, never written |
+| `sheets` | map | yes |  |  | sheet names: sendData, giftResult, gfixResult, compare (profile.layout.evidence.sheets) |
+
+| output | type | desc |
+|--------|------|------|
+| `alert` | list | the NG lines ("where: message (ref)"), at most maxAlert, then one "... and N more" |
+| `code` | string | ok (no NG; WARN lines may be there) \| ng \| unknown (dry run, no book) |
+| `findings` | list | @{ level = NG\|WARN; where; message; ref } in check order |
+| `ng` | int | how many NG findings |
+| `path` | path |  |
+| `reason` | string | one line for the gate |
+| `warn` | int | how many WARN findings |
+
+failures: `file_not_found` (not transient), `read_failed` (transient), `input_invalid` (not transient)
+
+```json
+{"id":"book_review","use":"verify.book_review","with":{"font":"{{profile.layout.evidence.font.name}}","jobLog":"{{profile.layout.evidence.labels.jobLog}}","path":"{{steps.book.out.path}}","sheets":"{{profile.layout.evidence.sheets}}"}}
+```
+
+Notes: Read-only: the .xlsx is opened as a zip with a shared read handle, so a book open in Excel can be reviewed (what Excel has not saved yet is not seen). Pictures are not read: the OCR checks are tools/review/check_book.py's. A WARN never makes the code ng.
+
 ### `verify.compare_sets`
 
 Compare two lists as sets; ok when they hold the same values
@@ -2223,6 +2437,8 @@ Per DF pair: the lines its first / END picture must show to match the HOST pictu
 
 | input | type | required | default | enum | desc |
 |-------|------|----------|---------|------|------|
+| `jobLogBytes` | list |  | [] |  | the bytes each job log uploaded, same order (verify.parse_text names; 1,234 is read as 1234) |
+| `jobLogs` | list |  | [] |  | the GFIX job logs (logs.json jobLogs), one per file, as listed; handed back in the pairs' new order (output jobLogs) |
 | `maxExtra` | int |  | 2 |  | DF lines past the HOST's last line still lined up (a trailing line the HOST does not show, or a last line OCR missed under a red box); more = not lined up |
 | `maxLines` | int |  | 40 |  | a picture asked for more lines than this is not trusted (default kept) |
 | `offset` | int |  | 1 |  | HOST line n = DF line n - offset |
@@ -2234,6 +2450,7 @@ Per DF pair: the lines its first / END picture must show to match the HOST pictu
 |--------|------|------|
 | `alert` | string | one line for the gate when a pair could not be lined up for a reason a person should check, else empty |
 | `aligned` | int | pairs whose pictures follow the HOST ranges |
+| `jobLogs` | list | the job logs in the output pairs' order (the n-th smallest upload with the n-th shortest file); as listed when they cannot be matched (counts differ, two sizes or two line counts equal, no sizes) |
 | `moved` | bool | the order differs from the input |
 | `order` | list | for each output pair, its index in the input (0-based) |
 | `pairs` | list | the pairs in the send-data sheet's order (pairs no HOST slot took come last, as listed) |
@@ -2398,6 +2615,49 @@ failures: `file_not_found` (transient)
 
 Notes: A verdict is never a failure: ng and unknown are outputs. file_not_found only when a listed path is missing (a download that did not land). The return code line is GoAnywhere's "The Command executed successfully with return code '0'"; a log without it (the shell never ran) is ng.
 
+### `verify.log_blocks`
+
+Check a pasted receive log: START / END pairs, stored files include the compared files
+
+- file: `modules/verify/verify.log_blocks.ps1`
+- effects: `read` / tier: `core` / idempotent: `true`
+- needs: - / provides: - / releases: -
+
+| input | type | required | default | enum | desc |
+|-------|------|----------|---------|------|------|
+| `endPattern` | string |  | Receiver\s+END\s+(\S+) |  | regex; group 1 = the transfer id |
+| `field` | string |  | line |  | records: the field with the text |
+| `filePattern` | string |  | file stored : \[[^\]]*?([^/\\\]]+)\] |  | regex; group 1 = a stored file name |
+| `label` | string |  | the log |  | what the lines are, for the reason / alert wording |
+| `lines` | list |  | [] |  | the log lines: strings, or records (excel.read_rows) whose field holds the line |
+| `pairs` | list |  | [] |  | the DF pairs (track.json pairs); their side file names must be among the stored files |
+| `repair` | bool |  | true |  | put a compared file the log did not store right, when exactly one stored file fits (same folder, extension, line count, unused) |
+| `shots` | list |  | [] |  | the DF shots of the pairs, in the same order (track.json dfShots): a repaired pair's shot comes back null (take it again) |
+| `side` | string |  | left | left, right | which file of a pair the log stored (left = GIFT) |
+| `startPattern` | string |  | Receiver\s+START\s+(\S+) |  | regex; group 1 = the transfer id |
+
+| output | type | desc |
+|--------|------|------|
+| `alert` | string | the reason when code is ng, else empty: the gate draws it red |
+| `code` | string | ok \| ng \| unknown (no lines, or no START / END / stored file read) |
+| `ends` | list | transfer ids with an END line, in order |
+| `files` | list | file names the log stored, in order |
+| `missing` | list | compared file names the log did not store (after the repair) |
+| `pairs` | list | the pairs, with repaired sides: feed these to the DF steps |
+| `reason` | string | one line for the gate |
+| `repaired` | list | "<old> -> <new>" per repaired side |
+| `shots` | list | the shots input, null where the pair was repaired |
+| `starts` | list | transfer ids with a START line, in order |
+| `unpaired` | list | "END <id> without START" / "START <id> without END" |
+
+failures: `input_invalid` (not transient)
+
+```json
+{"id":"log_blocks","use":"verify.log_blocks","with":{"label":"GIFTReceive.log (GIFT receive result)","lines":"{{steps.giftLogRows.out.records}}","pairs":"{{steps.track.out.data.pairs}}"}}
+```
+
+Notes: Reads only the stored files a repair would use (exists, line count); writes nothing. A pair whose side has no name (no leftName / left path) is not checked, nor one whose extension the log stored no file of (a ZIP transfer stores the .zip). Stored files are compared by file name, case-insensitive.
+
 ### `verify.match_record`
 
 Find the record for a key; newest / first / ask on several
@@ -2551,6 +2811,37 @@ failures: `grammar_invalid` (not transient), `no_records` (transient)
 
 Notes: no_records is transient: the usual cause is a page still loading. A labeled grammar always yields one record; a label it could not find is a warning (label_missing) with the field blank, and verify.assert's present/empty rules decide what that means.
 
+### `verify.picture_pixels`
+
+Read a saved workbook: are the named pictures stored and shown at their full pixels (PNG, not resampled)?
+
+- file: `modules/verify/verify.picture_pixels.ps1`
+- effects: `read` / tier: `core` / idempotent: `true`
+- needs: - / provides: - / releases: -
+
+| input | type | required | default | enum | desc |
+|-------|------|----------|---------|------|------|
+| `expect` | list |  | [] |  | the source PNGs of the matched pictures, in drawing order: their pixel sizes must be kept |
+| `minScale` | any |  | 0.995 |  | shown / stored (after a crop) below this = scaled down on the sheet |
+| `names` | list |  | [] |  | picture or group names (a group = all its pictures); empty = every picture on the sheet |
+| `path` | path | yes |  |  | the saved .xlsx |
+| `sheet` | string | yes |  |  |  |
+
+| output | type | desc |
+|--------|------|------|
+| `alert` | string | the reason when code is not ok |
+| `code` | string | ok \| ng \| unknown |
+| `pictures` | list | @{ name; group; media; format; bytes; mediaW; mediaH; shownW; shownH; scale; sourceW; sourceH; verdict; why } |
+| `reason` | string |  |
+
+failures: `file_not_found` (transient), `read_failed` (transient), `sheet_not_found` (not transient)
+
+```json
+{"id":"picture_pixels","use":"verify.picture_pixels","with":{"expect":[],"names":["verifyWide","verifyWidePng"],"path":"{{vars.book}}","sheet":"{{vars.sheet}}"}}
+```
+
+Notes: A check, never a stop: ng is the gate's alert. Excel keeps a PNG as it was given unless the file's picture compression applies (it resamples pictures shown smaller than they are, down to the default resolution) -- so ng with scale < 1 is the one to fix.
+
 ### `verify.record_counts`
 
 Parse the per-file record counts of a start message; compare with the files' line counts
@@ -2574,9 +2865,11 @@ Parse the per-file record counts of a start message; compare with the files' lin
 | `actual` | list | line count of each file given, in order |
 | `expected` | list | the counts in the message, in order |
 | `fileCount` | int | how many files the message names; -1 when no message |
+| `fileOf` | list | per count, in the message's order: the index (0-based) of the file it was paired with; -1 when no file |
 | `matched` | bool | every file agrees with its count (true when there is nothing to compare); a short file counts as agreeing under shortOk |
 | `reason` | string |  |
-| `short` | list | per file: how many lines fewer than its count (0 when not short) |
+| `reordered` | bool | the counts were paired with the files in another order than listed (the message's order is not the arrival order) |
+| `short` | list | per count, in the message's order: how many lines fewer its file has (0 when not short) |
 | `suffix` | string | " (" + label + text + ")" ready to append to a reply; "" when no message |
 | `text` | string | per file: "<count><unit>", or "<lines><unit>(<count><unit>)" when the file disagrees; the message's counts alone when no files were given |
 
@@ -2811,6 +3104,7 @@ Operator copies a chat message; read it from the clipboard, check it, note the t
 |-------|------|----------|---------|------|------|
 | `countsGroup` | string |  | counts |  | the named group that holds the counts: counts typed by hand ("5 ken 13:30") land in it |
 | `defaultClock` | string |  | (empty) |  | a start time already known (the worklist row): Enter takes it, n takes now |
+| `defaultCounts` | string |  | (empty) |  | counts already known (the worklist row): used for the countsGroup field when the answer brought none |
 | `expect` | string |  | (empty) |  | value the expectGroup must have (full-width folded, case-insensitive); empty = any |
 | `expectGroup` | string |  | job |  |  |
 | `message` | string | yes |  |  | what to copy (shown on the panel) |
@@ -2820,6 +3114,7 @@ Operator copies a chat message; read it from the clipboard, check it, note the t
 | output | type | desc |
 |--------|------|------|
 | `clock` | string | HH:mm:ss: when Enter was pressed, or the time typed |
+| `countsSource` | string | given (from the message / typed now: write it back to the row) \| worklist (defaultCounts) \| "" (none) |
 | `date` | string | yyyy-MM-dd of that moment |
 | `fields` | map | every named group of the pattern ("" when it did not match / no message) |
 | `fresh` | bool | the time was decided just now (now / typed) and should be written back to the row |

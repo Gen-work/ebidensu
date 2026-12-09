@@ -124,6 +124,7 @@ PowerShell 5.1 默认直接终止进程,不触发 `finally`;就算 runner 注册
 | `when` | 条件,见 §5 |
 | `onError` | 覆盖顶层策略 |
 | `label` | 可选,`ebi explain` 里显示的说明文字 |
+| `retryFrom` | 可选,只在 `each`,同一段里**更早**一步的 `id`。这一步失败、人在面板上按 r 时,不是只重跑这一步,而是从那一步起整段重跑(中间的步骤都重新执行;`-Resume` 时它们也不从 ledger 回放)。给「读前面截的图 / 抓的文字」的步骤用:只重跑它,读到的还是同一份缓存(K-47)。自动 `retry` 策略不受影响 |
 | `front` | 可选,一个 `window` 种类的 Session 名。runner 在调用前把那个窗口拉到前台——给**自己不带窗口、却要看屏幕**的 step 用(例:`screen.capture_region` 截某个页面)。见 `STEP-CONTRACT.md` §4 的前台规则 |
 
 ### 2.1 `id` 为什么是必填的(P0-R3)
@@ -835,6 +836,7 @@ outputs、setup 每次重跑、`once: group` 的 ledger 键)在一次真实中�
 - [ ] 每个 step 调用都有非空 `id`,且在同段内唯一(P0-R3:ledger 记账键,§2.1)
 - [ ] 用到 `tier: fallback` 的 step → **警告**,提示需要校准
 - [ ] 有 `destructive` 且 `confirm: false` → **警告**,列出位置
+- [ ] `each` 里读前面取材(`effects = ui` 的步骤,或截图 / 下载 / 导出图 / OCR 类步骤;隔几步也算)的分析步骤,manifest 能因内容失败(`not_found`、`wrong_page`、`parse_error`……)却没写 `retryFrom` → **警告**(K-47:r 只会再读同一份缓存;`table`/`flow`/`excel`/`progress`/`human`/`file` 组不查,`when` 不算读)
 - [ ] `profile` 字段指向的 profile 存在且能加载
 - [ ] `page` 字段(有的话)指向的 page 在 `pages.json` 里存在(P0-R6)
 - [ ] 每个 `type='session'` 参数的字面量名字,都能在它前面找到一个

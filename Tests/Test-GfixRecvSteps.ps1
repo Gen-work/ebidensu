@@ -49,7 +49,7 @@ foreach ($u in @('table.upsert', 'verify.time_window', 'verify.parse_text', 'ver
                  'verify.derive_fields', 'human.paste', 'screen.launch_capture', 'browser.wait_for', 'browser.download_each', 'file.download', 'excel.tidy',
                  'verify.record_counts', 'verify.nearest_time', 'verify.owner_pattern', 'excel.open', 'verify.assert_each', 'flow.require',
                  'verify.find_token', 'screen.ocr', 'human.gate', 'excel.append_row', 'human.draft_mail', 'human.share',
-                 'screen.read_line_numbers', 'verify.df_ranges', 'excel.export_pictures', 'screen.compare_strip')) {
+                 'screen.read_line_numbers', 'verify.df_ranges', 'excel.export_pictures', 'screen.compare_strip', 'verify.log_blocks')) {
     $r = . Import-EbiStep -Registry $reg -Use $u
     if (-not $r['ok']) { throw ('cannot load ' + $u + ': ' + $r['message']) }
     $loaded[$u] = $r['Entry']
@@ -231,6 +231,12 @@ try {
     Assert-True ($endCol -gt 60 -and $endCol -lt 100) ('evidence: the file stored highlight ends around column BZ (got ' + (ConvertTo-EbiColumnLetter $endCol) + ')')
     $jobHits = @(Find-EbiLineHits -Lines @(Get-EbiTextLines -Text $job['text']) -Patterns $prof['layout']['evidence']['highlight']['jobLog'])
     Assert-Equal 2 $jobHits.Count 'evidence: the job log has exactly the upload line and the Command line to highlight'
+    # 10/26 review ("Renaming not confirmed"): the newer job logs carry a
+    # rename sub-task; its Renaming line is yellow too
+    $renHits = @(Find-EbiLineHits -Lines @("2026-10-26 10:45:33           INFO      Renaming '/appl/JPC/JPCVer1/gfix/recv/1000004968681.tmp' to '/appl/JPC/JPCVer1/gfix/recv/JJPCRS1220260717142539080561'", '2026-10-26 10:45:33           INFO      1 files and 0 directories were renamed successfully') -Patterns $prof['layout']['evidence']['highlight']['jobLog'])
+    Assert-Equal 1 $renHits.Count 'evidence: the Renaming line is highlighted (not the renamed-successfully line)'
+    $up = Invoke-TestStep 'verify.parse_text' @{ text = $job['text']; grammar = $prof['layout']['evidence']['jobLogUpload'] }
+    Assert-Equal '869' (@($up['names']) -join ',') 'evidence: the upload size from the job log (not the deleted line)'
     $miss = Invoke-TestStep 'file.extract_blocks' @{ paths = @('log/GFIXReceive/1008.log'); blockKeys = @('JJPCRS12NOTHERE'); saveTo = 'capture/x.txt' }
     Assert-True (-not $miss['ok'] -and $miss['failure'] -eq 'not_found') 'evidence: a transfer with no block is not_found'
 
@@ -251,6 +257,97 @@ try {
     $lr2 = Invoke-TestStep 'screen.list_rects' @{ names = $names; targets = @('F202610070002.csv', 'F202610080006.csv'); x = 445; width = 892; height = 25; lastRowCenterY = 718; rowPitch = 20 }
     Assert-Equal 'pitch' $lr2['source'] 'evidence: without bands the fixed pitch is used'
     Assert-Equal 2 @($lr2['rects']).Count 'evidence: two files apart -> two boxes'
+
+    # K-46: a past day re-run -- the targets are above the end-scrolled picture
+    $old = @(for ($i = 0; $i -lt 60; $i++) { 'F2026102300{0:00}.csv' -f $i })
+    $lr3 = Invoke-TestStep 'screen.list_rects' @{ names = $old; targets = @($old[11], $old[10]); bands = $bands; x = 445; width = 892; height = 25 }
+    Assert-Equal $false $lr3['ok'] 'K-46: without allowAbove a target above the picture is still not_found'
+    Assert-True (([string]$lr3['message']).Contains('from the bottom')) 'K-46: ... and says how far up it is'
+    Assert-Equal $true $lr3['above'] 'K-46: ... and reports above'
+    $lr4 = Invoke-TestStep 'screen.list_rects' @{ names = $old; targets = @($old[11], $old[10]); bands = $bands; x = 445; width = 892; height = 25; allowAbove = $true }
+    Assert-Equal $true $lr4['ok'] 'K-46: allowAbove -> ok'
+    Assert-Equal $true $lr4['above'] 'K-46: ... above = true (the workflow Ctrl+Fs)'
+    Assert-Equal $old[10] $lr4['anchor'] 'K-46: ... anchor = the topmost target in page order, not the first listed'
+    $lr5 = Invoke-TestStep 'screen.list_rects' @{ names = $names; targets = @('F202610080005.csv'); bands = $bands; x = 445; width = 892; allowAbove = $true }
+    Assert-Equal $false $lr5['above'] 'K-46: the same-day case is not above -- jkPic runs as before'
+    Assert-Equal 1 @($lr5['rects']).Count 'K-46: ... and boxes as before'
+    # after Ctrl+F: the hit row (band 14) lost its blue under the orange
+    $noHit = @(for ($i = 0; $i -lt 30; $i++) { if ($i -ne 14) { $bands[$i] } })
+    $hit = @(@{ top = 377; bottom = 395; height = 19; center = 386 })
+    $lr6 = Invoke-TestStep 'screen.list_rects' @{ names = $old; targets = @($old[10], $old[11]); bands = $noHit; anchorName = $old[10]; anchorBands = $hit; x = 445; width = 892; height = 25; rowPitch = 20 }
+    Assert-Equal 'anchor' $lr6['source'] 'K-46: anchor mode'
+    Assert-Equal 1 @($lr6['rects']).Count 'K-46: two consecutive files around the hit -> one box'
+    Assert-Equal 374 $lr6['rects'][0]['y'] 'K-46: the box starts on the hit row even though its blue band is gone'
+    Assert-Equal 45 $lr6['rects'][0]['h'] 'K-46: ... and covers the next row too'
+    $lr7 = Invoke-TestStep 'screen.list_rects' @{ names = $old; targets = @($old[10]); bands = $bands; anchorName = $old[10]; anchorBands = @(@{ top = 379; bottom = 397; height = 19; center = 388 }); x = 445; width = 892; height = 25; rowPitch = 20 }
+    Assert-Equal 374 $lr7['rects'][0]['y'] 'K-46: a hit near a blue band snaps to that band'
+    $lr8 = Invoke-TestStep 'screen.list_rects' @{ names = $old; targets = @($old[50]); bands = $bands; anchorName = $old[10]; anchorBands = $hit; x = 445; width = 892; rowPitch = 20 }
+    Assert-Equal $false $lr8['ok'] 'K-46: a target 40 rows below the hit is outside the picture -> not_found'
+    $lr9 = Invoke-TestStep 'screen.list_rects' @{ names = $old; targets = @($old[10]); bands = $bands; anchorName = $old[10]; anchorBands = @(); x = 445; width = 892 }
+    Assert-Equal $false $lr9['ok'] 'K-46: no orange in the picture -> not_found, never a guessed box'
+    Assert-True (([string]$lr9['message']).Contains('Ctrl+F')) 'K-46: ... naming the Ctrl+F highlight'
+    # 10/26: the find bar kept the old search -- its matches must not be boxed
+    $anc = @{ names = $old; targets = @($old[10]); bands = $bands; anchorName = $old[10]; anchorBands = $hit; x = 445; width = 892; height = 25; rowPitch = 20 }
+    $w1 = Invoke-TestStep 'screen.list_rects' ($anc + @{ otherHits = @(@{ top = 200; bottom = 214; height = 15; center = 207 }) })
+    Assert-Equal 'wrong_hit' $w1['failure'] 'K-46: yellow matches besides the orange one -> wrong_hit (an old search is still in the bar)'
+    $w2 = Invoke-TestStep 'screen.list_rects' ($anc + @{ hitText = $old[3] })
+    Assert-Equal 'wrong_hit' $w2['failure'] 'K-46: the hit read back is another file -> wrong_hit'
+    $anc3 = $anc.Clone(); $anc3['anchorBands'] = @($hit[0], @{ top = 500; bottom = 514; height = 15; center = 507 })
+    $w3 = Invoke-TestStep 'screen.list_rects' $anc3
+    Assert-Equal 'wrong_hit' $w3['failure'] 'K-46: two orange highlights -> wrong_hit'
+    $w4 = Invoke-TestStep 'screen.list_rects' ($anc + @{ hitText = (' ' + $old[10] + ' ') })
+    Assert-Equal $true $w4['ok'] 'K-46: the hit read back is the anchor -> placed'
+    Assert-Equal 0 @(@($w4['warnings']) | Where-Object { $_ -is [System.Collections.IDictionary] -and $_['code'] -eq 'hit_unverified' }).Count 'K-46: ... and not flagged unverified'
+    Assert-Equal 1 @(@($lr6['warnings']) | Where-Object { $_ -is [System.Collections.IDictionary] -and $_['code'] -eq 'hit_unverified' }).Count 'K-46: no read-back -> warning hit_unverified'
+
+    # ============================================================ verify.log_blocks (10/27 Q / S / L)
+    $st = '[26/09/28 10:45:36:010 JST] host           DEBUG GCM SYSTEM GCMFileStorageServiceImpl storeFile    [                        :in]             : file stored : [/files/JPCVer/data/report/{0}]'
+    $logL = @(
+        @{ line = 'GIFTReceive.log'; _row = 1 },
+        @{ line = 'GIFTReceiver START JJPCRS1220260610065409702332' }, @{ line = 'GIFTReceiver START JJPCRS1220260703091759411629' },
+        @{ line = ($st -f 'F202609280004.csv') }, @{ line = ($st -f 'F202609280005.csv') },
+        @{ line = 'GIFTReceiver END JJPCRS1220260610065409702332' }, @{ line = 'GIFTReceiver END JJPCRS1220260703091759411629' }
+    )
+    $pairsL = @(@{ left = 'C:\w\DATA\GIFT\LJODWAF1\F202609280004.csv'; leftName = 'F202609280004.csv'; rightName = 'F202610260008.csv' },
+                @{ left = 'C:\w\DATA\GIFT\LJODWAF1\F202609280003.csv'; leftName = 'F202609280003.csv'; rightName = 'F202610260009.csv' })
+    $lb = Invoke-TestStep 'verify.log_blocks' @{ lines = $logL; pairs = $pairsL }
+    Assert-Equal 'ng' $lb['code'] 'log_blocks: the DF compares a GIFT file the log never stored -> ng (10/26 L: K''s empty file)'
+    Assert-Equal 'F202609280003.csv' (@($lb['missing']) -join ',') 'log_blocks: ... naming it'
+    Assert-Equal 'F202609280004.csv,F202609280005.csv' (@($lb['files']) -join ',') 'log_blocks: stored files read from "file stored : [...]"'
+    $pairsL[1]['leftName'] = 'F202609280005.csv'
+    $lb2 = Invoke-TestStep 'verify.log_blocks' @{ lines = $logL; pairs = $pairsL }
+    Assert-Equal 'ok' $lb2['code'] 'log_blocks: both STARTs, both ENDs, the compared files stored -> ok'
+    $logQ = @($logL | Where-Object { [string]$_['line'] -ne 'GIFTReceiver START JJPCRS1220260610065409702332' })
+    $lb3 = Invoke-TestStep 'verify.log_blocks' @{ lines = $logQ; pairs = $pairsL }
+    Assert-Equal 'ng' $lb3['code'] 'log_blocks: an END without its START -> ng (10/26 Q / S)'
+    Assert-Equal 'END JJPCRS1220260610065409702332 without START' (@($lb3['unpaired']) -join ',') 'log_blocks: ... naming the transfer'
+    $lb4 = Invoke-TestStep 'verify.log_blocks' @{ lines = @(@{ line = ($st -f 'F202609280004.zip') }, @{ line = 'GIFTReceiver START A' }, @{ line = 'GIFTReceiver END A' }); pairs = $pairsL }
+    Assert-Equal 'ok' $lb4['code'] 'log_blocks: a ZIP transfer stores the .zip -- the compared .csv names are not checked against it'
+    $lb5 = Invoke-TestStep 'verify.log_blocks' @{ lines = @() }
+    Assert-Equal 'unknown' $lb5['code'] 'log_blocks: no lines -> unknown, no alert'
+
+    # 10/28 L: track.json still paired K's empty 0003; the folder now holds 0004 / 0005
+    $gd = Join-Path $tmp 'DATA-GIFT-L'
+    [void](New-Item -ItemType Directory -Path $gd -Force)
+    [System.IO.File]::WriteAllText((Join-Path $gd 'F202609280004.csv'), "h`r`na`r`nb`r`n")
+    [System.IO.File]::WriteAllText((Join-Path $gd 'F202609280005.csv'), "h`r`n")
+    [System.IO.File]::WriteAllText((Join-Path $gd 'F202609280003.csv'), "h`r`n")
+    $pr = @(@{ left = (Join-Path $gd 'F202609280004.csv'); leftName = 'F202609280004.csv'; rightName = 'F202610260008.csv'; lines = 3 },
+            @{ left = (Join-Path $gd 'F202609280003.csv'); leftName = 'F202609280003.csv'; rightName = 'F202610260009.csv'; lines = 1 })
+    $sh = @(@{ name = 'F202610260008'; first = 'a.png' }, @{ name = 'F202610260009'; first = 'old.png' })
+    $lb6 = Invoke-TestStep 'verify.log_blocks' @{ lines = $logL; pairs = $pr; shots = $sh }
+    Assert-Equal 'F202609280003.csv -> F202609280005.csv' (@($lb6['repaired']) -join ',') 'log_blocks repair: the log''s file of the same folder / lines takes the place of the stray one (10/28 L)'
+    Assert-Equal 'ok' $lb6['code'] 'log_blocks repair: ... and the check passes on the repaired pairs'
+    Assert-Equal 'F202609280005.csv' $lb6['pairs'][1]['leftName'] 'log_blocks repair: the pair carries the new name ...'
+    Assert-Equal (Join-Path $gd 'F202609280005.csv') $lb6['pairs'][1]['left'] 'log_blocks repair: ... and path'
+    Assert-True ($null -eq $lb6['shots'][1] -and $lb6['shots'][0]['first'] -eq 'a.png') 'log_blocks repair: the repaired pair''s shot is null (DF taken again), the other kept'
+    Assert-Equal 'F202609280003.csv' $pr[1]['leftName'] 'log_blocks repair: the input pairs are not changed'
+    Assert-Equal 1 @(@($lb6['warnings']) | Where-Object { $_['code'] -eq 'pair_repaired' }).Count 'log_blocks repair: said as a pair_repaired warning'
+    $pr[1]['lines'] = 2
+    $lb7 = Invoke-TestStep 'verify.log_blocks' @{ lines = $logL; pairs = $pr; shots = $sh }
+    Assert-True ($lb7['code'] -eq 'ng' -and @($lb7['repaired']).Count -eq 0) 'log_blocks repair: a stored file with other lines is not taken -- the gate says ng'
+    $lb8 = Invoke-TestStep 'verify.log_blocks' @{ lines = $logL; pairs = $pr; repair = $false }
+    Assert-True ($lb8['code'] -eq 'ng' -and @($lb8['shots']).Count -eq 0) 'log_blocks: repair = false leaves the pairs; no shots in, none out'
 
     # ============================================================ plan: upsert
     $wl = @{ path = ''; columns = @('Excel_NAME', 'JOB', 'GFIX_DATE', 'GFIX_TIME', 'FileCount', 'track', 'logs', 'evidence'); rows = @() }
@@ -370,6 +467,14 @@ try {
     Assert-Equal '1,1,3' (@($rc2s['short']) -join ',') 'counts shortOk: short says by how many lines'
     $rc2o = Invoke-TestStep 'verify.record_counts' @{ text = ('10' + $ken); files = @(@{ name = 'U.csv'; lines = 13 }); unit = $ken; shortOk = $true }
     Assert-True (-not [bool]$rc2o['matched'] -and $rc2o['warnings'][0]['code'] -eq 'count_disagree') 'counts shortOk: MORE lines than count + header is still a disagreement'
+    # 10/28 JJODWU31: the message lists 48, 882, 9, 26; the files arrive as 8, 47, 25, 881 lines
+    $rcO = Invoke-TestStep 'verify.record_counts' @{ text = ('48' + $ken + $ten + '882' + $ken + $ten + '9' + $ken + $ten + '26' + $ken); files = @(@{ name = 'F1.csv'; lines = 8 }, @{ name = 'F2.csv'; lines = 47 }, @{ name = 'F3.csv'; lines = 25 }, @{ name = 'F4.csv'; lines = 881 }); unit = $ken; joiner = $ten; shortOk = $true }
+    Assert-Equal ('47' + $ken + '(48' + $ken + ')' + $ten + '881' + $ken + '(882' + $ken + ')' + $ten + '8' + $ken + '(9' + $ken + ')' + $ten + '25' + $ken + '(26' + $ken + ')') $rcO['text'] 'counts order (10/28 JJODWU31): each count takes the file that fits it, text in the message''s order'
+    Assert-True ([bool]$rcO['matched'] -and [bool]$rcO['reordered'] -and (@($rcO['fileOf']) -join ',') -eq '1,3,0,2' -and (@($rcO['short']) -join ',') -eq '1,1,1,1') 'counts order: matched, reordered, fileOf 1,3,0,2, each 1 short'
+    $rcT = Invoke-TestStep 'verify.record_counts' @{ text = ('9' + $ken + $ten + '9' + $ken); files = @(@{ name = 'A.csv'; lines = 8 }, @{ name = 'B.csv'; lines = 9 }); unit = $ken; joiner = $ten; shortOk = $true }
+    Assert-True ((-not [bool]$rcT['reordered']) -and (@($rcT['fileOf']) -join ',') -eq '0,1') 'counts order: a tie keeps the listed order'
+    $rcX = Invoke-TestStep 'verify.record_counts' @{ text = ('48' + $ken + $ten + '882' + $ken); files = @(@{ name = 'A.csv'; lines = 883 }, @{ name = 'B.csv'; lines = 49 }); unit = $ken; joiner = $ten }
+    Assert-True ([bool]$rcX['reordered'] -and [bool]$rcX['matched'] -and $rcX['text'] -eq ('48' + $ken + $ten + '882' + $ken)) 'counts order without shortOk: header-tolerant agreement still pairs by count'
     $rcN = Invoke-TestStep 'verify.record_counts' @{ text = ''; files = @(@{ name = 'F.csv'; lines = 61 }); unit = $ken }
     Assert-True ($rcN['ok'] -and $rcN['matched'] -and -not $rcN.Contains('warnings')) 'record_counts: no start message (row time used) -> nothing to compare, no count_disagree warning'
     $rc3 = Invoke-TestStep 'verify.record_counts' @{ text = ('0' + $ken); files = @(@{ name = 'F.csv'; lines = 1 }); unit = $ken }
@@ -506,6 +611,16 @@ try {
     Assert-True ($d['clock'] -eq '13:00:00' -and $d['needMessage']) 'paste: n overrides the row with NOW'
     $d = HumanPaste-Decide -Typed (HumanPaste-Typed -Answer '10:30') -Default '11:45:29' -NowClock '13:00:00'
     Assert-True ($d['clock'] -eq '10:30:00' -and $d['source'] -eq 'typed' -and -not $d['needMessage']) 'paste: a typed time wins over the row'
+    # 10/27: a rerun with no message keeps the counts the first run read
+    $kc = '815' + [char]0x4EF6 + [char]0x3001 + '46' + [char]0x4EF6
+    $fc = HumanPaste-FillCounts -Result @{ ok = $true; fields = @{ job = ''; counts = '' } } -CountsGroup 'counts' -DefaultCounts $kc
+    Assert-True ($fc['fields']['counts'] -eq $kc -and $fc['countsSource'] -eq 'worklist') 'paste: no counts in the answer -> the row''s GFIX_COUNTS (10/27 rerun replied without counts)'
+    $fc = HumanPaste-FillCounts -Result @{ ok = $true; fields = @{ counts = ('5' + [char]0x4EF6) } } -CountsGroup 'counts' -DefaultCounts ('815' + [char]0x4EF6)
+    Assert-True ($fc['fields']['counts'] -eq ('5' + [char]0x4EF6) -and $fc['countsSource'] -eq 'given') 'paste: counts in the message win over the row, and are written back (given)'
+    $fc = HumanPaste-FillCounts -Result @{ ok = $true; fields = @{ counts = '' } } -CountsGroup 'counts' -DefaultCounts ''
+    Assert-Equal '' $fc['countsSource'] 'paste: no counts anywhere -> countsSource empty'
+    $fc = HumanPaste-FillCounts -Result @{ ok = $false; failure = 'operator_skip'; fields = @{ counts = '' } } -CountsGroup 'counts' -DefaultCounts ('815' + [char]0x4EF6)
+    Assert-True ($fc['countsSource'] -eq '' -and $fc['fields']['counts'] -eq '') 'paste: a skip takes no counts from the row'
 
     Write-Host '  -- first office run of the track: DF window, GIFT folder, waiting'
     $wins = @(@{ handle = '100'; title = 'DF - [C:\x\OLD1.csv  - C:\y\OLD2.csv]' }, @{ handle = '200'; title = 'DF - [C:\a\F202608310006.csv  - C:\b\F202610090033.csv]' }, @{ handle = '300'; title = 'Teams' })
@@ -689,6 +804,22 @@ try {
     Assert-Equal '' $dr['alert'] 'df ranges step: an empty file under a picture with no numbers is not an alert'
     $dr = Invoke-TestStep 'verify.df_ranges' @{ pairs = @($kp[1], $kp[0]); ranges = @((& $rg 1 17), (& $rg 663 679), @{ ok = $false }) }
     Assert-True ((-not $dr['moved']) -and @($dr['shots']).Count -eq 0) 'df ranges step: already in order -> not moved; no shots given -> none handed back'
+    # 10/26 review of C/F/MJODWAF1 ("GFIX receive log in the wrong order"):
+    # the job logs follow the pairs; the empty file uploads 99 bytes
+    $dr = Invoke-TestStep 'verify.df_ranges' @{ pairs = $kp; ranges = @((& $rg 1 17), (& $rg 663 679), @{ ok = $false }); jobLogs = @('j8572.log', 'j8571.log'); jobLogBytes = @('99', '417,269') }
+    Assert-Equal 'j8571.log,j8572.log' (@($dr['jobLogs']) -join ',') 'df ranges step: job logs in the send-data order (the 417,269-byte upload with the 678-line file first)'
+    $dr = Invoke-TestStep 'verify.df_ranges' @{ pairs = @($kp[1], $kp[0]); ranges = @((& $rg 1 17), (& $rg 663 679), @{ ok = $false }); jobLogs = @('j9182.log', 'j9181.log'); jobLogBytes = @('1,144,871', '99') }
+    Assert-Equal 'j9182.log,j9181.log' (@($dr['jobLogs']) -join ',') 'df ranges step: job logs already in order stay (RJODWAF1)'
+    $dr = Invoke-TestStep 'verify.df_ranges' @{ pairs = $kp; ranges = @((& $rg 1 17), (& $rg 663 679), @{ ok = $false }); jobLogs = @('a.log', 'b.log'); jobLogBytes = @('99', '99') }
+    Assert-Equal 'a.log,b.log' (@($dr['jobLogs']) -join ',') 'df ranges step: two uploads of the same size -> job logs kept as listed'
+    $dr = Invoke-TestStep 'verify.df_ranges' @{ pairs = $kp; ranges = @((& $rg 1 17), (& $rg 663 679), @{ ok = $false }); jobLogs = @('a.log', 'b.log') }
+    Assert-Equal 'a.log,b.log' (@($dr['jobLogs']) -join ',') 'df ranges step: no upload sizes -> job logs kept as listed'
+    $dr = Invoke-TestStep 'verify.df_ranges' @{ pairs = @($kp[1]); ranges = @((& $rg 1 17), (& $rg 663 679)); jobLogs = @('only.log') }
+    Assert-Equal 'only.log' (@($dr['jobLogs']) -join ',') 'df ranges step: one job log is handed back as it is'
+    # assigned like the step does: @(...) would wrap the ',$at' array in another one
+    $logOrder = VerifyDfRanges-LogOrder -Lines @(678, 0) -Bytes @(99, 417269)
+    Assert-Equal '1,0' ($logOrder -join ',') 'df log order: the bigger upload goes with the longer file'
+    Assert-True ($null -eq (VerifyDfRanges-LogOrder -Lines @(678, 0) -Bytes @(99))) 'df log order: counts differ -> no order'
     $dr = Invoke-TestStep 'verify.df_ranges' @{ pairs = $kp; ranges = @((& $rg 1 17), (& $rg 663 679)) }
     Assert-True ((@($dr['pairs'] | ForEach-Object { $_['rightName'] }) -join ',') -eq 'F202610260007.csv,F202610260006.csv' -and $dr['plans'][1]['mode'] -eq 'default') 'df ranges step: no picture for the empty one -> it goes last, default'
     # 10/26 SJODWAF1: all three HOST pictures unreadable (the data ones too):
@@ -697,6 +828,12 @@ try {
     $dr = Invoke-TestStep 'verify.df_ranges' @{ pairs = $sp; ranges = @(@{ ok = $false }, @{ ok = $false }, @{ ok = $false }) }
     Assert-True ((-not $dr['moved']) -and (@($dr['pairs'] | ForEach-Object { $_['rightName'] }) -join ',') -eq 'F202610260013.csv,F202610260014.csv') 'df ranges step: nothing readable -> pairs stay in track''s order'
     Assert-True ($dr['plans'][0]['mode'] -eq 'default' -and $dr['alert'] -match '3 HOST picture\(s\) on the send-data sheet could not be read') ('df ranges step: nothing readable -> default + the unreadable count: ' + $dr['alert'])
+    # 10/27 JJODWU33: three files, every pair lined up, one more picture with no numbers
+    $up = @(@{ lines = 26; rightName = 'F202610270009.csv' }, @{ lines = 58; rightName = 'F202610270010.csv' }, @{ lines = 0; rightName = 'F202610270011.csv' })
+    $dr = Invoke-TestStep 'verify.df_ranges' @{ pairs = $up; ranges = @((& $rg 1 17), (& $rg 18 27), (& $rg 1 17), (& $rg 43 59), @{ ok = $false }, @{ ok = $false }) }
+    Assert-Equal 'align,align,empty' (@($dr['plans'] | ForEach-Object { $_['mode'] }) -join ',') 'df ranges step: U33 -- two aligned, the empty one on a blank picture'
+    Assert-Equal '' $dr['alert'] 'df ranges step: a left-over picture with no numbers after every pair lined up is not an alert (U33 10/27)'
+    Assert-True ($dr['reason'] -match 'left over') 'df ranges step: ... it is said in the reason'
     $as = VerifyDfRanges-Assign -Slots (VerifyDfRanges-Slots -Ranges @(@{ ok = $false }, (& $rg 1 20), (& $rg 1635 1653)))['slots'] -Lines @(0, 1652)
     Assert-True ($as['sure'] -and (@($as['order']) -join ',') -eq '0,1') 'df assign: the empty set first on the sheet -> it stays first'
     # launch_capture follows an align plan: start heights moved by 18 px a line

@@ -1,4 +1,4 @@
-## 2026-10-26 - JJODWDBx 稼働確認: OPEN-side evidence of nine scheduled transfers, read-only (v2.39.0)
+## 2026-12-09 - JJODWDBx 稼働確認: OPEN-side evidence of nine scheduled transfers, read-only (v2.43.0)
 
 10/26 (加瀬さん 10/21): the verification environment runs JJODWDBF / H / M
 by itself every two hours, three TEXT files each, HOST JOD -> GFIX -> OPEN
@@ -26,7 +26,7 @@ submitted, moved or deleted.
   gate; summary columns B / C_JK / C_BS for `ebi status -Profile jod-kadou`)
   and **`kadou.evidence`** (one book per job: GFIX受信結果 + GFIXデータ).
 - docs/kadou/RUNBOOK.zh.md (the operator's steps); profile README.
-- KNOWLEDGE K-44 + checklist item 12: the operator had done the day by hand before the tool was ready -- every phase must accept hand-made input (a folder + naming rule), ship the assembly end first.
+- KNOWLEDGE K-59 + checklist item 13: the operator had done the day by hand before the tool was ready -- every phase must accept hand-made input (a folder + naming rule), ship the assembly end first.
 - docs/ebi-dance/OPERATOR.md (operator 10/27 review): how an Agent hands work to the operator -- ready-to-paste commands for branch / env / paths, read back and get a yes before acting; CLAUDE.md points to it.
 
 ### Not done (said in the runbook)
@@ -35,6 +35,532 @@ submitted, moved or deleted.
 - GFIXデータ holds the received file as text, not a screenshot of
   Jenkins' 参照 view; B3 (the attachment's rows) is pasted by hand.
 - First office run pending: nothing here has driven the real pages yet.
+## 2026-10-30 - KNOWLEDGE K-58: confirm against a reviewed sample, ask the deadline (v2.42.2)
+
+Docs only. `docs/ebi-dance/KNOWLEDGE.md` K-58 gains the operator's 10/29-30
+note. Code from a description is reliable only for generic needs; how the
+site does a thing is in the site's own files. Confirm in three steps: pick
+a sample that passed review (site files carry copied mistakes too: K-36,
+K-50, K-53); read it back WITH a mock picture (text is weak, a picture is
+strong); write the least code that makes that mock first. Ask when the
+work is due: near a deadline, do it by hand and let code only gather the
+material (captures, files, logs) part by part while a person lays out the
+Excel and checks the format by eye; full automation is for the needs that
+have waited a long time -- much data, where hands are slow and miss more --
+or that have plenty of time and will stay in use for a long time.
+Checklist item 12 says the same.
+
+## 2026-10-29 - KNOWLEDGE: what the long snap taught (v2.42.1)
+
+Docs only. Three entries in `docs/ebi-dance/KNOWLEDGE.md` from the v2.42.0
+work, plus checklist item 12 in its section 0:
+
+- K-56: a 11181 px merged PNG put in with `Shapes.AddPicture` was stored
+  at 2679 px (24 %); the 1906 px page captures and the operator's
+  hand-pasted merged PNGs kept every pixel. Cause still open; tiles stay
+  the default and `verify.picture_pixels` checks the saved file.
+- K-57: the J4 long-snap layout (every capture keeps its window frame,
+  the later ones cropped by the line-number strip and laid over), the
+  measured sakura geometry (a page scroll is exactly 265 columns, no
+  seam overlap), and the rule that the line end is decided from the data
+  file (`needCols`), not from the picture; the window is left as sakura
+  remembers it.
+- K-58 (section 9): when the operator cannot describe the look they want,
+  ask for an existing picture before coding instead of another round of
+  run-this steps; facts about the environment are still measured by
+  running.
+
+## 2026-10-28 - long snap: a data file captured page by page to the line end, merged outside and inside Excel (v2.42.0)
+
+The J4 books hold the GFIX data file as a row of text-editor captures put
+side by side by hand (GFIXデータ: five 1906 px captures of 265 columns,
+the later four cropped by the line-number strip). Measured on those
+pictures: column 0 at x 30, 7 px a column, the vertical bar at 1888, a
+page scroll moves exactly 265 columns -- the five join at 1855 px a page
+with no gap and no repeat (checked seam by seam on the real pictures).
+
+- `file.line_ends` (new): the data file's line ends (CRLF / LF / CR /
+  mixed / none, the last line's too) and its widest line in editor
+  columns (SJIS double-byte / UTF-8 wide = 2, tabs), so a capture knows
+  how far right the line end mark is (`needCols`); `expect` makes a wrong
+  line end the alert.
+- `screen.stitch_scroll` (new; BACKLOG's unscheduled card, horizontal
+  half): opens the file read-only in the viewer, captures, scrolls a page
+  right (WM_HSCROLL to the scroll bar, else a click on its trough, else
+  keys -- tried in order until the view moves), until the widest line's
+  end is on a capture or the view cannot scroll further
+  (`not_at_line_end` otherwise). Each capture's first column comes from
+  the scroll bar position when it can be read, else from the pixels (the
+  same picture twice = the end; a long repeated stretch = a scroll cut
+  short), else one page. Merges the captures into `<name>__wide.png`
+  pixel for pixel at 96 dpi (outside Excel) and keeps them for
+  `excel.place_tiles`.
+- `excel.place_tiles` (new): the captures on a sheet, lined up column for
+  column, the later ones cropped by the strip (as the books do), grouped
+  (inside Excel); with no layout it puts the merged PNG in the same way
+  (one picture, native size). Replaces only its own shapes (by name) on a
+  rerun, so it may sit in setup (idempotent).
+- `verify.picture_pixels` (new): reads the SAVED .xlsx without Excel and
+  says per picture whether it is still PNG, still the capture's pixel
+  size, and shown 1:1 -- the "does a big snap lose resolution" question,
+  answered from the file. `kernel/Xlsx.ps1`: `Read-EbiXlsx -Media`
+  (media headers) + `Get-EbiXlsxPictures` (group members, crops).
+- `kernel/Stitch.ps1` (new), `kernel/Native.ps1`: `Get-EbiHScroll` /
+  `Invoke-EbiHScrollPage`. `workflows/util.wideSnap.json` chains them:
+  `-Var dataFile=... -Var book=... [-Var mode=both|stitched|tiles]`.
+- Static-checked only (no pwsh in the cloud session; the algorithms were
+  mirrored in Python against the J4 pictures, and the catalog was
+  regenerated by a Python mirror of kernel/Docs.ps1 that reproduces the
+  committed one byte for byte): run `Tests\Run-Tests.ps1`, then the
+  workflow on a COPY of a book on the office PC.
+- Office run 1: Tests/Test-BookReview.ps1 died in LoadXml ("invalid
+  namespace declaration") -- its New-SheetXml fixture kept a local `$r`
+  (row number), which IS the script's `$R` (variable names are
+  case-blind), so the sheet XML got a bad `xmlns:r`. Renamed. CLAUDE.md
+  was one line over 900.
+- Office run 2 (JIGPS8BS, 1 line of 1513 columns, LF): six captures, every
+  start read from the scroll bar (265 a page), merged 11181 x 1014. In the
+  saved book the merged PNG was stored at 2679 x 243 (24 %) --
+  `verify.picture_pixels` ng: a big snap pasted as one picture DOES lose
+  resolution; the six 1906 px captures grouped inside Excel kept every
+  pixel. `util.wideSnap` now defaults to `mode = tiles` (the merged PNG
+  stays a file under capture/), starts the window at x 0 (1906 px from
+  x 40 ran off a 1920 px screen) and takes `-Var height=`. The viewer
+  opened 1032 px tall for one line: `screen.stitch_scroll fitLines` (the
+  file's line count) sizes the window to the lines + the [EOF] row --
+  chromePx 110 + rowPx 14 a row, measured on the J4 pictures (166 = 3
+  lines + [EOF]).
+- The operator wants the window height sakura remembers, not a fitted
+  one: the workflows no longer pass `fitLines` (the input stays, default
+  0 = leave it). New `workflows/util.wideSnap.capture.json`: data file in,
+  the page captures out, no Excel -- pasting is done by hand.
+- ... and the window's width and place too: both workflows default to
+  `width = 0` (leave the window as the viewer opens it; the page width is
+  read from each capture, so any width stitches). `util.wideSnap.capture`
+  takes `-Var close=false` to leave the viewer open after.
+- The merged `__wide.png` kept the window frame (title, menu, toolbar,
+  scroll bar) on its first part only. `screen.stitch_scroll frame`:
+  `aligned` (default, after the operator showed their own sheet) = every
+  capture with its window frame, the later ones cropped by the
+  line-number strip and laid on the one before so ruler and text run on
+  -- the layout excel.place_tiles builds; `each` = whole captures side by
+  side; `first` = the old one-frame join.
+- Office run 3: the operator pasted the `aligned` merged PNGs (11181 px
+  wide, 185-444 tall) BY HAND into JJODWDBF / DBH / DBM; read back from
+  the saved books every one is PNG, 11181 px, shown 1:1, and the last
+  capture shows the line end mark. So the 24 % shrink of run 2 belongs to
+  the picture put in by `Shapes.AddPicture` (excel.place_tiles), not to a
+  big picture as such -- cause not pinned down (insert path or the
+  book's picture compression; not tested). Until it is: paste the merged
+  PNG by hand (`util.wideSnap.capture`), or let `util.wideSnap` put the
+  pages in (mode tiles, 1:1 measured).
+
+## 2026-10-28 - review phase fix 2: a Ctrl+G group broke the drawing read (v2.41.2)
+
+Second office run (JJODWU31): `Method invocation failed because
+[System.Double] does not contain a method named 'SelectSingleNode'`. In
+`Add-EbiXlsxShapes` the offset `$X` was the same variable as the xfrm node
+`$x` (PowerShell names ignore case), so a group's chOff / chExt lookup ran
+on a number. Renamed; Tests\Test-BookReview.ps1 now carries a Ctrl+G group
+of two pictures. The suite also ends with `exit $fail` like the others
+(Run-Tests read it as "ended without reaching its exit"), and its
+hidden-sheet assertion no longer matches the word "old" in a K-49 message.
+
+## 2026-10-28 - POM rerun: the rerun's GFIX files go to 他対応/修正後DATA (v2.41.2)
+
+10/28 JJDSWPA1 (done by hand): the rerun's received file was saved in
+`<bix>/他対応/修正後DATA/JJDSWPA1/`, not next to the first run's file in
+`DATA/GFIX/JJDSWPA1/`. The flow keeps the same place.
+
+- `gfixRecv.track` 0.9.3: the download folder is `{{vars.gfixDataDir}}`
+  under paths.bix (default `DATA/GFIX`, unchanged for the day flow); the
+  POM rerun runs track with `-Var gfixDataDir=他対応/修正後DATA`. The
+  folder is created when missing (file.download did this already).
+- `layout.pom.dataDir` = `他対応/修正後DATA`; `pom/gfixRecv.pom` 0.1.2
+  looks there for the rerun file and the `.HOST` download;
+  `pom/gfixRecv.pomPlan` 0.1.1 prints the track command with the -Var.
+- RUNBOOK 4c updated. (The two v2.41.1 entries below come from parallel
+  branches that took the same number.)
+
+## 2026-10-28 - review phase fix: the XML namespace manager came back as strings (v2.41.1)
+
+First office run of gfixRecv.review (JJODWU31): `read_failed: Cannot find
+an overload for "SelectNodes" and the argument count: "2"`. A function
+returning an XmlNamespaceManager hands PowerShell an IEnumerable, which it
+unrolls into the prefixes; `kernel/Xlsx.ps1` now returns it (and each
+XmlDocument) with the unary comma. Run-Tests on the office PC also showed:
+
+- Tests/Test-GfixRecvLostArtifact.ps1: its rows are dated 10/20 and the
+  runner leaves other days' rows out -- the runs pass `-AllDays`.
+- Tests/Test-ExcelSnapList.ps1: the expected sheet name was raw Japanese
+  in a no-BOM file (read as CP932 on 5.1) -- built from [char] now.
+- CLAUDE.md was 920 lines (limit 900): the ProcessTimeCheck and the new
+  Xlsx / BookReview entries shortened.
+
+## 2026-10-28 - record counts pair by count, not by position (v2.41.1)
+
+10/28 JJODWU31: the start message said 48, 882, 9, 26; the files arrived
+as 8, 47, 25, 881 lines. Pairing by position gave the reply
+"8(48), 47(882), 25(9), 881(26)" -- the first two passed as "short,
+expected" under shortOk, the last two warned count_disagree. The operator
+fixed the reply by hand.
+
+- `verify.record_counts`: with as many counts as files, each count takes
+  the file that fits it best over the whole set (agrees = 0, n lines short
+  under shortOk = n, anything else does not fit); the listed order is kept
+  on a tie, and when no pairing fits throughout or there are more than 8
+  files. The text stays in the message's order ("47(48), 881(882), 8(9),
+  25(26)"). New outputs `fileOf` / `reordered`; an info line says how the
+  counts were paired when the order changed. KNOWLEDGE K-55.
+- Static-checked only (no pwsh in the cloud session): run
+  `Tests\Run-Tests.ps1` on the office PC.
+
+## 2026-10-28 - review phase: the book's self-review on the office PC, no Python (v2.41.0)
+
+The office PC has no Python, so `tools/review/check_book.py` only ran in
+the cloud. Its non-OCR checks are now PowerShell and a phase of their own.
+
+- `kernel/Xlsx.ps1` (new): reads an .xlsx as a zip of XML parts, no Excel,
+  through a shared read handle (a book open in Excel can be read; unsaved
+  edits are not seen) -- sheets, styles, cells, sheet views, drawing items
+  with the box y taken from the cell anchor (the drawings.py port, K-42).
+- `kernel/BookReview.ps1` (new): the checks -- save view (first sheet,
+  top, A1/A3), fonts, receive-log blocks (bold label, label = the log,
+  whole runs, nothing after END + date, mojibake: K-36 / K-37), yellow
+  (empty row NG, short / long WARN: K-38), compare-sheet labels (count,
+  correl, STEP, stale: K-39 / K-48), GFIX job logs (Renaming yellow,
+  order vs the empty DF set: K-44 / K-45), shapes (a picture pasted over a
+  tool picture, a red box on nothing: K-49).
+- `verify.book_review` (new step, effects read) and
+  `workflows/gfixRecv.review.json` (0.1.0): per evidence-ok row, review
+  the book; no NG -> `review = ok` without a question; NG -> red gate
+  lines, Enter is not ok (fix, save, s and run again; o sends it as it
+  is); `capture/gfix/<job>/review.json` keeps the findings and the answer.
+- Worklist column `review` (verdict, between evidence and deliver);
+  `gfixRecv.deliver` 0.6.0 takes only `review = ok` rows; evidence 0.9.9's
+  next line points at the review.
+- The OCR checks (K-50 GIFT list box, K-53 DF file names) stay in the
+  cloud `check_book.py`.
+- Tests\Test-BookReview.ps1: a small book built from XML parts (and the
+  same parts zipped to a real file) with one of each NG. Static-checked
+  only here: run `Tests\Run-Tests.ps1` and `ebi lint` on the office PC.
+
+## 2026-10-28 - POM rerun day: pomPlan / pom workflows, excel.prepare_sheet (v2.40.0)
+
+10/28: the POM jobs (failed on the first run, fixed) run again today. The
+evidence of the rerun goes only into the Convert-PomBook layout's
+GFIX受信結果(変更後) and GFIXデータ_変更前後比較, plus -- when GIFT data and
+the rerun's GFIX data differ -- a new GFIXデータ_HOSTvsOPEN (the delivered
+JJPCRR12_JJDLWA09 sample: 修正前後で抽出件数が違った -> HOST download vs
+the file OPEN received, ヘッダーのみの差分). The two delivered samples'
+変更前後比較 are DF pictures of GIFT data vs GFIX data, i.e. the same
+pictures as GIFTデータvsGFIXデータ.
+
+- `workflows/pom/gfixRecv.pom.json` (new, 0.1.0): gfixRecv.evidence for a
+  POM book. Book = `<bix>/他対応/J4*_<W>_POM*.xlsx`; GFIX受信結果(変更後)
+  emptied first (it starts as a copy of the first run), then filled by the
+  evidence rules; 変更前後比較 = the DF of the track pairs; the GIFT
+  sheets, the (変更前) sheets and GIFTデータvsGFIXデータ are not touched.
+  The track pairs differ -> a gate asks for the HOST download
+  (`DATA/GFIX/<W>/<data set>.HOST`), then DF HOST vs OPEN goes on a new
+  GFIXデータ_HOSTvsOPEN right after 変更前後比較 (first file pair only).
+  Kept in `workflows/pom/` so the day menu does not list it. Like
+  gfixRecv.evidence 0.9.8 it READS GIFT受信結果's GIFTReceive.log
+  (verify.log_blocks) and takes the repaired pairs (v2.38.12).
+- `workflows/pom/gfixRecv.pomPlan.json` (new, 0.1.0): plan does not offer
+  these jobs in a fresh work folder (the WBS actual start of the first
+  run counts them as done outside the tool); pomPlan writes the -Only
+  names' WBS rows into gfixrecv.csv with WORKDAY = GFIX_DATE = today and
+  asks when a name has no WBS row.
+- `excel.prepare_sheet` (new step): create a sheet from another sheet's
+  look when missing; clear shapes (groups whole), values and fills except
+  keepCells. CATALOG.md / catalog.json written by hand (no PowerShell in
+  the cloud): Tests\Test-Catalog.ps1 says if they drift from Docs.ps1.
+- `profiles/gfix-recv/layout.json`: `pom` block (subdir, glob, sheets,
+  hostGlob, checklist).
+- RUNBOOK 4c: the POM day in a separate work folder.
+- Static-checked only (JSON parse, ASCII step source); run
+  `ebi.ps1 lint` / `dryrun` on the office PC before the real run.
+
+## 2026-10-27 - Convert-PomBook: old-layout POM books get the before / after sheets (v2.39.0)
+
+10/27: the POM jobs (failed on the first run, fixed, run again) are
+delivered in the JJPCRR12_JJDLWA09 / JJPCRR12_JJDSWPA1 layout -- GFIX
+送信結果 and GFIX受信結果 each twice, (変更前) = the first run and
+(変更後) = the rerun, plus GFIXデータ_変更前後比較. The other books in
+the operator's share (YJDSWM39 and the other *JDSWM39 / CJDSWM40) are
+still in the old layout.
+
+- `PomBook.ps1` (new, pure): `Get-PomBookPlan` -- GFIX send / recv result
+  renamed (変更前) and copied right behind as (変更後) (a placeholder
+  until the rerun evidence goes in); GIFT送信結果 / GIFT受信結果 /
+  GIFTデータvsGFIXデータ stay where they are; a blank GFIXデータ_変更前後比較
+  at the end (A1 file-name formula and B3 data name of GIFT-vs-GFIX, no
+  pictures). No JJPCRR12 sheets (only books named after JJPCRR12 have
+  them). A book already in the POM layout is skipped; one with neither
+  layout is reported and left alone.
+- `Convert-PomBook.ps1` (new, standalone): does the plan with Excel COM on
+  a copy in `-OutDir` (default `<dir>\pom_converted`); pictures and red
+  boxes travel with Worksheet.Copy. `-DryRun` prints the plan and the
+  resulting sheet order without starting Excel.
+- `Tests/Test-PomBook.ps1` (new). Cloud: static-checked only (no pwsh);
+  run Tests\Run-Tests.ps1 and a `-DryRun` on the office PC first.
+## 2026-10-28 - evidence repairs a pair the GIFT log disowns (v2.38.12)
+
+10/28 LJODWAF1: with 0003 gone from DATA\GIFT\LJODWAF1 and 0005 there,
+evidence still compared 0003: it takes the pairs (and reusable DF shots)
+from the track.json of 10/26, never the folder. Hand-editing track.json
+fixed it in one run.
+
+- `verify.log_blocks` (effects now `read`): when a compared GIFT file is
+  not among the log's stored files and exactly one stored file of the
+  same folder, extension and line count is unused, the pair takes it.
+  New input `shots` / `repair`, outputs `pairs`, `shots` (null for a
+  repaired pair: its DF is taken again) and `repaired`; a
+  `pair_repaired` warning says what changed. Anything less certain stays
+  the red gate line.
+- `gfixRecv.evidence` 0.9.8: `dfRanges` reads the pairs / shots from
+  `giftLogCheck`; gate.json records `pairRepaired`. KNOWLEDGE K-53.
+- Static-checked only: run `Tests\Run-Tests.ps1` and `ebi lint` on the
+  office PC.
+
+## 2026-10-27 - review tool: DF title file names vs the receive logs (v2.38.11)
+
+10/27 加瀬さん NG on LJODWAF1 (STEP MQFX0030): the delivered book's second
+DF compared GIFT F202609280003.csv, KJODWAF1's empty file, again. The
+10/26 hand fix had pasted the right DF (...0005) as 図 1 on top of the
+tool's old one; when the old picture was to be removed, 図 1 was deleted
+instead. Both are empty-file DFs saying 同一内容; only the title differs.
+
+- `tools/review/df_files.py` (new), called by `check_book.py`: OCRs each
+  DF picture's title bar / [1] [2] lines on GIFTデータvsGFIXデータ and
+  checks the GIFT / GFIX file names against the "file stored" lines of
+  the logs on GIFT受信結果 / GFIX受信結果 (exact name, three reads, any
+  one naming a stored file is enough). Over the 31 uploaded books it
+  flags the three LJODWAF1 versions and nothing else. KNOWLEDGE K-53.
+
+## 2026-10-27 - retry by procedure, counts kept for reruns, GIFT picture 1 only on the operator's o (v2.38.10)
+
+10/27 office run, the operator's answers to the review questions.
+
+- **Retry by procedure (K-47).** A step that analyses an earlier capture
+  (page text, screenshot, download, exported picture, a pasted message)
+  and fails on what it showed now retries from that capture:
+  `gfixRecv.track` 0.9.2 `win` / `wide` -> `start`, `near` / `winAt` /
+  `jkDay` -> `gaText`, `dl` -> `jkText`; `gfixRecv.gift` 0.2.1 `cand` /
+  `dl` -> `jkText`; `before.transferStatus.capture` 1.0.1 `assert` /
+  `row` -> `wait`, `crop` -> `shot`. `ebi lint` warns on any `each` step
+  that reads a capture through `with` (directly or through steps in
+  between), can fail on its content and has no `retryFrom`
+  (WORKFLOW-SCHEMA section 9). Over the shipped workflows it found these
+  11 plus the 3 already fixed; none are left.
+- **Counts kept for reruns (K-52).** `human.paste` takes `defaultCounts`
+  and says `countsSource` (given / worklist / ""). `gfixRecv.track`
+  writes the counts it first read to the new worklist column
+  `GFIX_COUNTS` and a rerun with no start message takes them from there,
+  so the Teams reply keeps "(受信データ:...件)".
+- **GIFT picture 1 (K-51).** For a single-row job, `gfixRecv.evidence`
+  0.9.7 compares the GIFT side's current picture 1 first; when it
+  differs, the gate asks whether to replace it with today's list snap and
+  only `o` replaces it (Enter, no console and DryRun keep it). The answer
+  is in gate.json (`giftPic1Replace`). Pixel compare and OCR are not
+  stable without a dedicated library: a TODO to talk over (docs/TODO.md).
+- **U33's red "HOST picture could not be read"**: when every DF pair is
+  lined up (align / empty), a leftover picture with no line numbers (the
+  scrolled-right half of a HOST screen) is said in the reason, not drawn
+  red (K-43).
+- Static-checked only (no PowerShell here): run `Tests\Run-Tests.ps1`
+  and `ebi lint` on the office PC.
+## 2026-10-27 - track: r on a GoAnywhere / Jenkins miss refreshes the page and reads it again (v2.38.9)
+
+10/27 office run: JJODWAB1's Enter at "wait for HOST" went in before the
+HOST job finished. GoAnywhere showed only the Send row, `recv` failed
+`not_found`, and r three times re-filtered the same captured `gaText` text
+-- the page was never refreshed, so the only way on was s and a second
+track run. The K-47 rule (an analysis step over an earlier step's capture
+gets a `retryFrom` pointing at that capture) had been applied to evidence
+only.
+
+- `gfixRecv.track` 0.9.1: `mine` and `recv` retry from `gaText` (refresh
+  GoAnywhere, wait, parse, re-shoot goanywhere.png with the rows now
+  there); `jkMine` retries from `jkText` (Jenkins F5, for a file not yet
+  in the report).
+- Tests: the df log order assertion no longer wraps the returned array in
+  `@(...)` (`-join` gave `System.Int32[]`); Run-Tests is back to the 3
+  known failures.
+## 2026-10-27 - review tool: OCR check of the GIFT list box against the Detail pages (v2.38.8)
+
+10/27 JJODWAB1 and JJODWU33: the red box on the GIFT transfer list was on
+the wrong row (AB1: row 9, the Detail page and the log are row 10) or
+straddled two rows (U33: half of row 8 and half of row 9; the three files
+are rows 7-9). Both books carry the same 9/29 list screenshot with the box
+at the same place -- copied, not re-placed. 10/26 KJODWAF1 had the same
+kind of miss (K-50).
+
+- `tools/review/gift_list.py` (new): OCRs (Tesseract) GIFT受信結果's
+  pictures -- the Detail pages' SENDDATETIMECHAR / RECVFILENAME, and the
+  Msgid(s) under each red box on the list picture.
+- `tools/review/check_book.py`: NG when a Detail's SENDDATETIMECHAR is in no
+  boxed Msgid (one digit of OCR slack), or a Detail's RECVFILENAME is not a
+  START of the sheet's GIFTReceive.log; WARN for a boxed row with no Detail
+  page. Without Tesseract: one WARN, the check is skipped. On the ten
+  10/27 books: AB1 and U33 reported, no false alarm on the other eight.
+- KNOWLEDGE K-50; tools/review/README (Tesseract setup).
+
+## 2026-10-27 - evidence checks the pasted GIFT log; the review tool names stale labels and pictures pasted over the tool's (v2.38.7)
+
+10/27 self-review of F/K/L/Q/R/S JODWAF1 before the second send to 加瀬さん:
+stale B/G labels on F/K/R/S (B65 / B66 / B71, K-48), L's empty-file DF
+pasted by hand over the tool's picture with the 同一内容 box left where the
+old picture had it -- the hand fix for the GIFT side being KJODWAF1's empty
+file (K-49) -- and Q/S's GIFTReceive.log still one START short (K-37).
+
+- New step `verify.log_blocks` (pure): a pasted receive log's START / END
+  pairs, and the files it says it stored (`file stored : [...]`) must
+  include the DF pairs' side files. ok / ng / unknown + alert, never a stop;
+  a ZIP transfer's .csv names are not checked against the stored .zip.
+- `gfixRecv.evidence` 0.9.6: `giftLogRows` (excel.read_rows, GIFT受信結果
+  column B) + `giftLogCheck` (verify.log_blocks against track's pairs,
+  side left); its alert goes on the `look` gate in red, its reason into
+  gate.json.
+- `tools/review/check_book.py`: a label on GIFTデータvsGFIXデータ whose next
+  row starts no picture is named (K-48) instead of only counted; a picture
+  pasted by hand over more than half of a `verifyPic_*` one is NG (K-49).
+  Run on the six 10/27 books it reports exactly the review's findings.
+- Tests (Test-GfixRecvSteps): log_blocks -- L's 0003 not stored, the fixed
+  pairs ok, Q's missing START, a ZIP transfer, no lines.
+- KNOWLEDGE K-49, notes on K-37 / K-48; tools/review/README.
+
+## 2026-10-26 - evidence: Ctrl+F empties the find bar first and checks the hit; stale B/G labels are cleared (v2.38.6)
+
+10/26 office re-run of an older day (v2.38.5): Edge opened Ctrl+F with the
+LAST search still in the box; the term pasted by `browser.fill` (Ctrl+A,
+Ctrl+V, a separate step after a separate Ctrl+F) did not start a new search,
+the screenshot showed the old term's yellow / orange matches, and the boxes
+went on the old orange row -- with no failure. `Invoke-EbiFindText` already
+knew the rule: re-pasting over a selection starts no new search, empty the
+box first (K-46). And the 10/26 R/SJODWAF1 re-run moved set 2's labels from
+B66/G66 to B70/G70 (taller DF pictures), leaving the old ones under the
+pictures (K-48).
+
+- `browser.find`: the box is emptied (Ctrl+A, Backspace) before the paste,
+  all in one step; `readPage` (default true) -- false makes no page
+  selection (hit stays false).
+- `browser.send_keys`: `copyAfter` -- then Ctrl+C, the clipboard (emptied
+  first) in `copied`.
+- `screen.find_ink_rows` / `Get-EbiInkCounts`: ink `yellow` (the other
+  Ctrl+F matches, FFFF00).
+- `screen.list_rects` anchor mode: failure `wrong_hit` when other matches
+  are highlighted (`otherHits`), the hit read back (`hitText`) is not the
+  anchor, or there is more than one orange band; warning `hit_unverified`
+  when nothing was read back.
+- `gfixRecv.evidence` 0.9.5: `jkFind` (browser.find, readPage false) replaces
+  jkFindBar / jkFind(fill) / jkFindGo; `jkFindEsc` copies the hit; new
+  `jkOther` (yellow); `jkRects2` gets otherHits / hitText, retryFrom
+  `jkFind`.
+- `excel.label_sections`: output `cleared` -- below the first picture, a
+  target-column cell holding one of the source labels on no set's label
+  row is cleared (an earlier run's label). Hand labels on a set's own row,
+  other text and B3/G3 are left alone.
+- Tests: Test-GfixRecvSteps (wrong_hit three ways, read-back ok,
+  hit_unverified), Test-Steps (stale labels: B65/G65/B66/G66 cleared, the
+  set rows kept).
+- KNOWLEDGE K-46 (what went wrong in v2.38.4/5), K-48; RUNBOOK.
+
+## 2026-10-26 - runner: retryFrom -- r at a failure goes back to the capture, not just the step reading it (v2.38.5)
+
+10/26 FJODWAF1: `jkRects2 not_found`, r twice, the same result three times
+-- r re-ran only `screen.list_rects`, which reads the picture `jkShot2`
+already took. The operator: "retry this step, not only read the cache but
+retry this procedure" (K-47).
+
+- Runner: a step call may carry `retryFrom: "<earlier each step id>"`.
+  r at that step's failure panel jumps back there; the steps in between
+  run again (under `-Resume` they are not replayed from the ledger). Load-
+  time check: each only, an earlier step, not with `once`. The automatic
+  `retry` policy is unchanged.
+- Gate: the FAILED panel says `r: run again from "<id>" (the steps in
+  between too)`; the question carries `retryFrom`.
+- `gfixRecv.evidence` 0.9.4: `jkRects` retryFrom `jkF5`, `jkRects2`
+  retryFrom `jkFindBar`.
+- `screen.list_rects`: the not_found messages no longer claim r reads the
+  same picture.
+- WORKFLOW-SCHEMA §2 `retryFrom`; KNOWLEDGE K-47 (the rule: an analysis
+  step that reads an earlier capture gets a retryFrom to that capture).
+- Tests (Test-Runner): r goes back and re-runs the capture, s still
+  skips without going back, the load-time checks.
+
+## 2026-10-26 - evidence: Enter after pasting the Ctrl+F term on a past-day re-run (v2.38.4)
+
+First office re-run of 10/23 FJODWAF1 with v2.38.3: `jkRects2 not_found: no
+Ctrl+F highlight in the picture`. The term was pasted into the find bar but
+the picture showed neither a scroll nor a highlight; pressing Enter by hand
+brought F202610230027.csv into view in orange (255,150,50 -- the ink
+threshold matches; the hit text turns black, so its blue band is gone and
+the inserted hit band is what places it).
+
+- `gfixRecv.evidence` 0.9.3: `jkFindGo` sends {ENTER} after `jkFind`
+  (wait 1200 ms) before `jkShot2`.
+- `screen.list_rects`: the no-highlight message says r reads the same
+  picture again (retrying that step cannot help; s, then run again).
+- KNOWLEDGE K-46: what the office screenshot confirmed.
+
+## 2026-10-26 - evidence: re-running a past day finds the Jenkins files by Ctrl+F instead of failing (v2.38.3)
+
+10/26, re-running 10/23 FJODWAF1 for the review fixes: `jkRects not_found:
+F202610230027.csv is row 35 from the bottom, the picture has 30 text
+row(s)`. The Jenkins picture is always the end of the list (Ctrl+End,
+about 30 rows); three days later 30+ newer files sit below the target.
+Every re-run of an older day hit it (K-46).
+
+- `screen.list_rects`: `allowAbove` -- targets above the end-scrolled
+  picture give ok + `above = true` + `anchor` (the topmost target in page
+  order) instead of not_found; `anchorName` + `anchorBands` count the
+  bands from the Ctrl+F hit instead of from the bottom (source `anchor`).
+  The hit row keeps its place when its link text lost the blue under the
+  highlight; no highlight -> not_found, never a guessed box.
+- `screen.find_ink_rows` / `Get-EbiInkCounts`: ink `orange` (Edge's active
+  match FF9632; the yellow other matches stay out).
+- `gfixRecv.evidence` 0.9.2: `jkRects` allowAbove; `jkPic` only when not
+  above; when above: `jkFindBar` (^f) -> `jkFind` (browser.fill the anchor
+  -- not browser.find, whose page Ctrl+A would leave the list selected) ->
+  `jkShot2` (same `jenkins.png`) -> `jkFindEsc` -> `jkInk2` (blue) /
+  `jkHit` (orange) -> `jkRects2` -> `jkPic2`. Same-day runs unchanged.
+- Tests (Test-GfixRecvSteps): above with / without allowAbove, the anchor
+  is the topmost target, same-day not above, anchor mode with and without
+  a blue band on the hit row, a target outside the picture, no highlight.
+- KNOWLEDGE K-46 (what is handled, what is unconfirmed), RUNBOOK.
+- Static-checked only: the orange threshold and the find-bar picture need
+  one office-PC re-run of an older day.
+
+## 2026-10-26 - evidence: GFIX job logs in the send-data order, the Renaming line yellow; self-review checks both (v2.38.2)
+
+10/26 review of C/F/MJODWAF1 (加瀬さん): "GFIX受信ログの添付順が違います" and
+"Renamingが確認されてません" on all three. The job logs were pasted in the
+order track found them on GoAnywhere (the CSV2 / empty file first, while
+送信データ has STEP ..20 first), and the Renaming line the newer receive
+module writes (put as <job>.tmp, then rename) was not highlighted. The
+same two were in all five AF1 books of 10/26.
+
+- `verify.df_ranges`: inputs `jobLogs` / `jobLogBytes`, output `jobLogs` --
+  the job logs in the pairs' (send-data) order, matched by size: a job's
+  empty file uploads only its header line (99 bytes), so the n-th smallest
+  upload goes with the n-th shortest file. Kept as listed when they cannot
+  be matched (counts differ, sizes or line counts tie, no sizes).
+- `gfixRecv.evidence` 0.9.1: hostPics / hostLines / dfRanges run before the
+  job log; with two or more files `jobText` + `jobBytes` (verify.parse_text,
+  `layout.evidence.jobLogUpload`) read the upload sizes; `jobLog` pastes
+  `dfRanges.out.jobLogs`.
+- `layout.evidence.highlight.jobLog`: + `INFO\s+Renaming '`.
+- `tools/review/check_book.py`: Renaming line not yellow (K-45); job-log
+  order vs the DF sets -- the set with only the 同一内容 box is the empty
+  file and must sit where the smallest upload is (K-44); two START lines
+  with one file name (K-37, CJODWAF1's round-2 fix). Run on the 10/23 and
+  10/26 AF1 books it reports every finding of the review.
+- Tests (Test-GfixRecvSteps): df_ranges job-log order (K / R / tie / no
+  sizes / one log), the Renaming highlight, the upload-size grammar.
+- KNOWLEDGE K-44, K-45, K-46 (re-running evidence days later: the Jenkins
+  files are no longer at the bottom of the list -- not handled yet), K-37 note.
 
 ## 2026-10-26 - evidence: DF pictures follow the send-data sheet's order; an empty file under a HOST picture with no line numbers is not an alert; a blank row between file sets (v2.38.1)
 
